@@ -43,7 +43,16 @@ The site suite checks keyboard focus, timing, touch, scrolling, reduced motion, 
 
 ## Sources and credits
 
-- The [SupportOps Universe results](https://github.com/HenryDeGrasse/supportops-universe/blob/72fc5e76986dda8d4a4507191db80cd9e66c97fb/docs/results.md) and [credit example](https://github.com/HenryDeGrasse/supportops-universe/blob/72fc5e76986dda8d4a4507191db80cd9e66c97fb/docs/demo_walkthrough.md) support the original research note. To regenerate the note, install ReportLab, fonttools, Brotli and Poppler, then run `python3 tools/brief.py`. It verifies a pinned public input and writes the PDF and charts. Review the narrative and the follow-up example separately if the upstream measurement changes.
+- The [SupportOps Universe results](https://github.com/HenryDeGrasse/supportops-universe/blob/72fc5e76986dda8d4a4507191db80cd9e66c97fb/docs/results.md) and [credit example](https://github.com/HenryDeGrasse/supportops-universe/blob/72fc5e76986dda8d4a4507191db80cd9e66c97fb/docs/demo_walkthrough.md) support the original research note. To regenerate the note, install Poppler for `pdftoppm`. Use the command below for the tested Python packages. It verifies a pinned public input and writes the PDF and charts. Review the narrative and the follow-up example separately if the upstream measurement changes.
 - [Bend draft PR #1944](https://github.com/bendlang/bend/pull/1944) includes the compiler patch and timing protocol.
 - The artwork uses a [detail of Michelangelo’s The Creation of Adam](https://commons.wikimedia.org/wiki/File:Creation_of_Adam_%28Michelangelo%29_Detail.jpg). The glyph grids and adapted drawing engine come from [0xSero/ascii-art](https://github.com/0xSero/ascii-art/tree/6ef99526ebe0d9240fe674cf9a037e53c7a446c0). See the [MIT notice](src/engine-LICENSE.txt).
 - Instrument Serif, Manrope and JetBrains Mono are bundled under their respective SIL Open Font Licenses. See [the font directory](public/assets/fonts).
+
+
+### Rebuild the SupportOps note
+
+```sh
+uv run --no-project --python 3.12 --with reportlab==5.2.0 --with fonttools==4.69.1 --with brotli==1.2.1 python tools/brief.py
+```
+
+For an offline input, append the local path to the same public `reports/browser_interface_pilot_v3/results.json`. The generator pins the issue date with `SOURCE_DATE_EPOCH` so export time does not change the embedded font timestamps. Update the date when revising the content. The deployment uses the reviewed PDF and images committed here.

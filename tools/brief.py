@@ -6,7 +6,7 @@ The input is pinned to the reviewed public evidence. Review the prose before upd
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from hashlib import sha256
-import json, subprocess, sys, urllib.request
+import json, os, subprocess, sys, urllib.request
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from reportlab.pdfbase import pdfmetrics
@@ -15,6 +15,9 @@ from reportlab.lib.colors import HexColor
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.utils import simpleSplit
 
+# Pin the issue date for PDF metadata and embedded font timestamps.
+# Update this when the evidence or prose changes. 2026-12-29 23:10:33 UTC.
+os.environ.setdefault('SOURCE_DATE_EPOCH', '1798585833')
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'public/research/supportops'
 COMMIT='72fc5e76986dda8d4a4507191db80cd9e66c97fb'

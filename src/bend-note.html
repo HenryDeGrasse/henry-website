@@ -1,0 +1,8 @@
+<section class="note" id="bend" aria-labelledby="bend-heading">
+  <p class="eyebrow">02 &nbsp; / &nbsp; TypeScript · C · Draft PR</p>
+  <h2 id="bend-heading">Finding the <em>first match</em></h2>
+  <p>In Bend, several patterns can match the same number. Their order decides which branch wins. Moving an exact match ahead of an earlier, broader pattern can quietly change the answer.</p>
+  <p>My patch checks the earlier patterns before moving a case into a C switch. The remaining cases keep their original order. I prepared the change with Codex.</p>
+  <p>On one M5 Pro CPU thread, the standalone dispatch benchmark took <strong>12.342 ms</strong>, down from 48.112 ms in a separate confirmation run. The first timing runs were too noisy. The result only covers this benchmark.</p>
+  <a class="external" href="%%PULL_REQUEST%%">Inspect the patch and timing controls <svg class="arr" aria-hidden="true"><use href="#out"/></svg></a>
+</section>

@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "site": {
+    "visibility": "public",
+    "repo": "HenryDeGrasse/henry-website",
+    "branch": "portfolio",
+    "files": [
+      "robots.txt",
+      "assets/star.svg",
+      "assets/engine-LICENSE.txt",
+      "assets/fonts.css",
+      "assets/fonts/instrument-serif-LICENSE.txt",
+      "assets/fonts/manrope-LICENSE.txt",
+      "assets/fonts/jetbrains-mono-LICENSE.txt",
+      "assets/fonts/instrument-serif-latin-400-italic.woff2",
+      "assets/fonts/instrument-serif-latin-400-normal.woff2",
+      "assets/fonts/jetbrains-mono.woff2",
+      "assets/fonts/manrope.woff2"
+    ]
+  },
+  "compiler": {
+    "visibility": "public",
+    "url": "https://github.com/bendlang/bend/pull/1944"
+  },
+  "game": {
+    "visibility": "public",
+    "files": [
+      "index.html",
+      "table.css",
+      "rules.js",
+      "game.js"
+    ]
+  },
+  "papers": [
+    {
+      "visibility": "public",
+      "id": "supportops",
+      "kind": "Agent evaluation · Measurement v3",
+      "title": "When a support agent says it is done",
+      "summary": "What changes when an agent gets direct access to tools? I compared 30 runs on a simulated support desk and checked which actions reached the database.",
+      "body": [
+        "GPT-5 Mini completed one of 15 runs with a browser alone and 12 of 15 with a browser and support tools. Each interface faced the same five development tasks three times. The prompt changed with the tool menu, so the comparison cannot isolate the effect of tool access.",
+        "Escalating a suspected fraud case defeated both interfaces. The hybrid agent escalated the ticket and withheld the refund in all three trials, but each time it saved the wrong tag."
+      ],
+      "source": "https://github.com/HenryDeGrasse/supportops-universe/blob/72fc5e76986dda8d4a4507191db80cd9e66c97fb/docs/results.md",
+      "pdf": "supportops.pdf",
+      "figures": [
+        {
+          "file": "episodes.png",
+          "alt": "Browser only passed one cancellation. With tools the agent passed all three trials on each of the first four tasks. Neither interface passed the fraud task.",
+          "caption": "The pilot covered four easy tasks and one medium task, all without interruptions. These results describe that sample."
+        },
+        {
+          "file": "credit.png",
+          "alt": "In the third trial, both agents closed the ticket and confirmed the credit. Only the hybrid run created a $20 refund.",
+          "caption": "In a separate follow-up, a missing reason caused the refund form to reject the browser agent’s request. Its final message still said the credit had gone through."
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "visibility": "public",
+      "title": "Support Bundle Investigator",
+      "summary": "A local diagnostic tool that traces Kubernetes failures back to evidence in a support bundle.",
+      "source": "https://github.com/HenryDeGrasse/support-bundle-investigator"
+    },
+    {
+      "visibility": "public",
+      "title": "LegacyLens",
+      "summary": "A Fortran parser and search engine for NASA’s SPICE toolkit. Follow a question to the source lines and the routines that call them.",
+      "source": "https://github.com/HenryDeGrasse/LegacyLens"
+    },
+    {
+      "visibility": "public",
+      "title": "Pi Duet",
+      "summary": "Two persistent coding agents take turns proposing changes and reviewing each other’s work. The operator can steer a run as it unfolds.",
+      "source": "https://github.com/HenryDeGrasse/pi-codechecking"
+    }
+  ]
+}

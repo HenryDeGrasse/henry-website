@@ -1,0 +1,87 @@
+"""Check the rendered tree before serving it. No third-party modules or network."""
+from pathlib import Path
+from html.parser import HTMLParser
+from urllib.parse import urlsplit, urljoin
+from hashlib import sha256
+import json
+import re
+from build import require, visible
+
+class Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids=set()
+        self.refs=[]
+    def handle_starttag(self, tag, attrs):
+        attr=dict(attrs)
+        if 'id' in attr:
+            require(attr['id'] not in self.ids, f'duplicate id {attr["id"]}')
+            self.ids.add(attr['id'])
+        require(not any(key.startswith('on') for key,_ in attrs),'inline handler')
+        require(tag not in ('base','iframe','object','embed'), 'embedded content')
+        if tag=='script':
+            require(attr.get('src'), 'only external local scripts are supported')
+        for key in ('href','src','poster','action','data-src'):
+            if key in attr:
+                self.refs.append((tag,attr[key]))
+
+def sha(file):
+    h=sha256()
+    with file.open('rb') as f:
+        for block in iter(lambda:f.read(131072),b''):
+            h.update(block)
+    return h.hexdigest()
+
+def verify(root, manifest):
+    index=(root/'index.html').read_text()
+    require('<h1>Henry <em>deGrasse</em></h1>' in index and 'id="work-title"' in index,'missing landing content')
+    require(len(index.encode())<128*1024, 'landing HTML exceeds budget')
+    require('/play/' in index if visible(manifest['game']) else '/play/' not in index, 'play link mismatch')
+    require((root/'play').exists()==visible(manifest['game']), 'play visibility mismatch')
+    if visible(manifest['game']):
+        require((root/'play/index.html').stat().st_size>300, 'empty play page')
+    expected={item['id'] for item in manifest['papers'] if visible(item)}
+    found={p.name for p in (root/'research').glob('*/') if p.is_dir()}
+    require(found==expected, 'paper visibility mismatch')
+    pages={}
+    links=[]
+    files={}
+    for path in sorted(root.rglob('*')):
+        require(not path.is_symlink(),'no output symlinks')
+        if not path.is_file(): continue
+        name=path.relative_to(root).as_posix()
+        require(not any(p.startswith('.') for p in name.split('/')), 'hidden output')
+        files[name]=sha(path)
+        if path.suffix not in ('.html','.css','.js','.svg'): continue
+        source=path.read_text()
+        require(not re.search(r'%%[A-Z_]+%%',source),'unresolved template token')
+        require('Local review ·' not in source and '127.0.0.1' not in source and '/Users/' not in source,'local metadata')
+        if path.suffix=='.html':
+            parsed=Links()
+            parsed.feed(source)
+            pages[name]=parsed.ids
+            links.extend((name,tag,ref) for tag,ref in parsed.refs)
+        if path.suffix=='.css':
+            links.extend((name,'css',s.strip(chr(39)+chr(34))) for s in re.findall(r'url\(([^)]+)\)', source))
+        if path.suffix=='.js':
+            links.extend((name,'js',s) for s in re.findall(r"""\bfrom\s+['"]([.]/[^'"]+)['"]""",source))
+    for name,tag,ref in links:
+        if ref.startswith('data:image/') and tag in ('link','img','css'): continue
+        parsed=urlsplit(ref)
+        if parsed.scheme or parsed.netloc:
+            require(tag=='a' and parsed.scheme=='https' and parsed.hostname in
+                    ('github.com','www.linkedin.com','commons.wikimedia.org'), 'unexpected cross-origin dependency')
+            continue
+        dest=urlsplit(urljoin('/'+name,ref))
+        target=dest.path.lstrip('/')+('index.html' if dest.path.endswith('/') else '')
+        require(target in files, f'broken link {name} -> {ref}')
+        if dest.fragment and target in pages:
+            require(dest.fragment in pages[target],f'broken fragment {ref} in {name}')
+    require(not re.search(r'<(?:script|img|link)\b[^>]*(?:href|src)="[^"]*(?:/play/|/research/|\.pdf|\.png)',index),
+            'heavy dependency on the landing page')
+    return files
+
+if __name__=='__main__':
+    path=Path(__file__).resolve().parent
+    files=verify(path/'dist',json.loads((path/'manifest.json').read_text()))
+    print(f'{len(files)} files checked, including all local links and anchors.')

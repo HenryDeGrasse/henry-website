@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151515">
+<meta name="description" content="Henry deGrasse builds software and studies how AI systems fail. Explore agent evaluations, compiler work and a playable backgammon board.">
+<title>Henry deGrasse — ML research & software engineering</title>
+<link rel="icon" href="/assets/star.svg" type="image/svg+xml">
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/instrument-serif-latin-400-normal.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/instrument-serif-latin-400-italic.woff2" crossorigin>
+<link rel="stylesheet" href="/assets/fonts.css">
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/galaxy.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="spark" viewBox="0 0 36 36"><path fill="currentColor" d="M16 0h4v8h4V4h4v4h4v4h-4v4h8v4h-8v4h4v4h-4v4h-4v-4h-4v8h-4v-8h-4v4H8v-4H4v-4h4v-4H0v-4h8v-4H4V8h4V4h4v4h4z"/><path d="M16 16h4v4h-4z" fill="#151515"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M5.5 5H19v13.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v19M4 13l8 8 8-8" fill="none" stroke="currentColor" stroke-width="1.65"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.6"/></symbol>
+</svg>
+<a href="#work" class="skip" data-skip>Skip to selected work</a>
+<header class="topbar">
+  <a class="brand" href="#home" aria-label="Henry deGrasse, back to the opening" data-home>
+    <svg class="logo" aria-hidden="true"><use href="#spark"/></svg><span>Henry deGrasse</span>
+  </a>
+  <nav aria-label="Primary">
+    <a href="#work" data-skip>Work</a>
+    <a href="#research" data-skip>Research</a>
+    <a href="#about" data-skip>About</a>
+    <a href="https://github.com/HenryDeGrasse" target="_blank" rel="noopener noreferrer">GitHub <svg class="arr" aria-hidden="true"><use href="#out"/></svg></a>
+  </nav>
+</header>
+<main>
+  <section id="home" aria-label="Introduction">
+    <div class="cover">
+      <div class="headline">
+        <h1>Henry <em>deGrasse</em></h1>
+        <p>ML &amp; AI safety<span class="divider" aria-hidden="true"></span>Software engineering</p>
+      </div>
+      <canvas id="art" width="1920" height="1080" aria-hidden="true"></canvas>
+      <div class="still" aria-hidden="true">%%FALLBACK%%</div>
+      <span class="caret" aria-hidden="true"></span>
+      <div class="cue">
+        <a id="enter" href="#work">
+          <span class="desktop">Press <kbd>Space</kbd> to enter</span>
+          <span class="mobile">Tap to enter <svg class="arr" aria-hidden="true"><use href="#down"/></svg></span>
+          <span class="direct">View work <svg class="arr" aria-hidden="true"><use href="#down"/></svg></span>
+        </a>
+      </div>
+      <div class="edges">
+        <a href="#art-notes" class="credit" data-detail="art-notes"><span aria-hidden="true">i</span> About the art</a>
+        <a href="#work" class="scroll" data-skip>Scroll <svg class="arr" aria-hidden="true"><use href="#down"/></svg></a>
+      </div>
+    </div>
+  </section>
+  <section id="work" class="content" aria-labelledby="work-title">
+    <h2 id="work-title" tabindex="-1"><span>Selected</span> <em>work</em><i class="baseline"></i></h2>
+    <div class="projects">
+      %%SUPPORTOPS_CARD%%
+      %%BEND_CARD%%
+      %%GAME_CARD%%
+    </div>
+  </section>
+  <section id="research" class="content list" aria-labelledby="research-title">
+    <h2 id="research-title" tabindex="-1">Research <em>notes</em></h2>
+    %%STUDIES%%
+  </section>
+  <section class="content list builds" aria-labelledby="builds-title">
+    <h2 id="builds-title">More <em>engineering</em></h2>
+    %%PROJECTS%%
+  </section>
+  <section id="about" class="content" aria-labelledby="about-title">
+    <div>
+      <h2 id="about-title" tabindex="-1">About <em>me</em></h2>
+    </div>
+    <div class="bio">
+      <p>I’m Henry, a software and AI engineer. I study how to catch the gap between what a model says it did and what actually changed.</p>
+      <p>I’m a lead software engineer at ST6 Partners. My research outside work spans agent evaluation, model behavior and reinforcement learning.</p>
+      <dl class="experience">
+        <div><dt>ST6 Partners <span>Lead software engineer</span></dt><dd>I build backend systems, audit AI graders and design approval checks for changes made by agents.</dd></div>
+        <div><dt>Chewy <span>Software engineer</span></dt><dd>I led two Java-to-Kotlin service migrations. Moving the data to DynamoDB cut query latency from 150 to 15 ms across 72,000 daily requests.</dd></div>
+        <div><dt>Wayfair <span>Software engineering co-op</span></dt><dd>I introduced Cypress to my team and wrote more than 150 end-to-end tests, cutting manual QA time in half.</dd></div>
+      </dl>
+      <div class="social">
+        <a href="https://github.com/HenryDeGrasse">GitHub <svg class="arr" aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <span>Henry deGrasse</span>
+  <a href="#home" data-home>Back to intro <svg class="arr" aria-hidden="true"><use href="#down"/></svg></a>
+</footer>
+<div class="cases">
+%%SUPPORTOPS_NOTE%%
+%%BEND_NOTE%%
+%%GAME_NOTE%%
+<section class="note" id="art-notes" aria-labelledby="art-notes-heading">
+  <p class="eyebrow">Interactive study &nbsp; / &nbsp; Canvas</p>
+  <h2 id="art-notes-heading">Press <em>Space</em></h2>
+  <p>Michelangelo left a gap between two fingertips. Here, a blinking cursor sits in that space.</p>
+  <p>The hand on the left is printed in type. The one on the right is made of dots. Look along the left index finger for the words <strong>LET THERE BE LIGHT</strong>.</p>
+  <p class="howto">Hold Space or press and hold the artwork to keep the galaxy turning. Move the pointer to tilt it. Release to see the projects.</p>
+  <p class="byline">Adapted from <a href="https://commons.wikimedia.org/wiki/File:Creation_of_Adam_%28Michelangelo%29_Detail.jpg" rel="noopener noreferrer" target="_blank">The Creation of Adam</a> using <a href="https://github.com/0xSero/ascii-art" rel="noopener noreferrer" target="_blank">0xSero’s ASCII engine</a>.</p>
+</section>
+</div>
+<dialog id="detail">
+  <form method="dialog"><button aria-label="Close" autofocus><svg aria-hidden="true"><use href="#plus"/></svg></button></form>
+  <div id="sheet"></div>
+</dialog>
+</body>
+</html>

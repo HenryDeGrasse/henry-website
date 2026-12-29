@@ -1,0 +1,3 @@
+# Spacing and blank rows are part of the artwork.
+src/plate.map.txt -whitespace
+public/assets/fonts/*-LICENSE.txt -whitespace

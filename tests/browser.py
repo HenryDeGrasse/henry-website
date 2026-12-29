@@ -8,6 +8,7 @@ parser=argparse.ArgumentParser()
 parser.add_argument('url')
 parser.add_argument('--output',type=Path,default=Path('.review'))
 parser.add_argument('--engine',choices=['chromium','webkit','both'],default='both')
+parser.add_argument('--no-screenshots',action='store_true',help='Exercise strict policies without Playwright screenshot styles.')
 args=parser.parse_args()
 base=args.url.rstrip('/')+'/'
 out=args.output
@@ -43,16 +44,26 @@ def open_page(width=1440,height=900,*,route='',touch=False,js=True,reduce=False,
     return pg
 
 def snap(pg,name,full=False):
+    if args.no_screenshots:
+        return
     pg.screenshot(path=out/f'{engine}-{name}.png', full_page=full,scale='css')
 
+def wait_for(pg, condition, timeout=11):
+    # Poll from the runner so script-src can stay strict on the deployed page.
+    end=time.monotonic()+timeout
+    while not pg.evaluate(condition):
+        if time.monotonic()>end:
+            raise AssertionError('timed out waiting for '+condition)
+        pg.wait_for_timeout(18)
+
 def finish(pg):
-    pg.wait_for_function("location.hash==='#work' && !document.body.classList.contains('flying')")
+    wait_for(pg,"location.hash==='#work' && !document.body.classList.contains('flying')")
     check(pg.evaluate("Math.abs(document.querySelector('#work').getBoundingClientRect().top)<2"),'work at top')
     check(pg.evaluate('document.activeElement.id==="work-title"'),'work heading focused')
 
 def home(pg):
     pg.locator('.brand').click()
-    pg.wait_for_function('scrollY===0')
+    wait_for(pg,'scrollY===0')
     pg.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
 
 def in_motion(pg):
@@ -65,8 +76,8 @@ def main():
     check(pg.evaluate("""document.fonts.check('110px "Instrument Serif"') && document.fonts.check('italic 110px "Instrument Serif"')"""),'heading fonts')
     snap(pg,'opener')
     pg.keyboard.press('Space')
-    pg.wait_for_function('window.field.morph>0 && field.morph<1')
-    pg.wait_for_function("document.body.classList.contains('landing')")
+    wait_for(pg,'window.field.morph>0 && field.morph<1')
+    wait_for(pg,"document.body.classList.contains('landing')")
     finish(pg)
     # Measure a second standalone run, excluding page load, rounding and final cleanup.
     snap(pg,'work')
@@ -74,7 +85,7 @@ def main():
     pg.locator('body').evaluate('()=>document.activeElement.blur()')
     start=time.monotonic()
     pg.keyboard.press('Space')
-    pg.wait_for_function("document.body.classList.contains('landing')")
+    wait_for(pg,"document.body.classList.contains('landing')")
     sec=round(time.monotonic()-start,3)
     evidence['seconds_to_land']=sec
     check(2.65<=sec<4.1,'short Space lands in about 3 seconds')
@@ -87,32 +98,32 @@ def main():
         check(not in_motion(pg),'Space ignored inside dialog')
         if key=='supportops': snap(pg,'case')
         pg.keyboard.press('Escape')
-        pg.wait_for_function("document.activeElement.matches('.project')")
+        wait_for(pg,"document.activeElement.matches('.project')")
     home(pg)
     pg.locator('.credit').click()
     pg.locator('dialog[open] #art-notes').wait_for()
     pg.locator('dialog button').click()
-    pg.wait_for_function("document.activeElement.matches('.credit')")
+    wait_for(pg,"document.activeElement.matches('.credit')")
     pg.locator('#enter').focus()
     pg.keyboard.down('Space')
-    pg.wait_for_function('field.spin>.6')
+    wait_for(pg,'field.spin>.6')
     pg.mouse.move(1198,711)
-    pg.wait_for_function('field.x>.3&&field.y>.2')
+    wait_for(pg,'field.x>.3&&field.y>.2')
     check(pg.evaluate('field.morph===0'),'hold and steer orbit')
     snap(pg,'galaxy')
     pg.keyboard.up('Space')
-    pg.wait_for_function('field.morph>.8')
+    wait_for(pg,'field.morph>.8')
     snap(pg,'assembling')
     finish(pg)
     home(pg)
     pg.locator('#enter').press('Enter')
-    pg.wait_for_function("document.body.classList.contains('flying')")
+    wait_for(pg,"document.body.classList.contains('flying')")
     pg.keyboard.press('Escape')
     finish(pg)
     home(pg)
     pg.locator('#enter').focus()
     pg.keyboard.press('Space')
-    pg.wait_for_function("document.body.classList.contains('flying')")
+    wait_for(pg,"document.body.classList.contains('flying')")
     pg.keyboard.press('Tab')
     finish(pg)
     home(pg)
@@ -124,14 +135,14 @@ def main():
     pg.mouse.move(580,450)
     pg.wait_for_timeout(100)
     pg.mouse.wheel(0,360)
-    pg.wait_for_function('scrollY>120')
+    wait_for(pg,'scrollY>120')
     check(not in_motion(pg),'native scroll bypass')
     home(pg)
     pg.locator('#enter').click()
     pg.mouse.move(530,425)
     pg.wait_for_timeout(100)
     pg.mouse.wheel(0,290)
-    pg.wait_for_function("scrollY>100&&!document.body.classList.contains('flying')")
+    wait_for(pg,"scrollY>100&&!document.body.classList.contains('flying')")
     check(pg.evaluate('scrollY<innerHeight'),'scroll cancels flight')
     for name in ('research','about'):
         pg.locator(f'nav a[href="#{name}"]').click()
@@ -144,7 +155,7 @@ def main():
     check(pg.locator('#enter .mobile').is_visible(),'touch control')
     snap(pg,'phone')
     pg.touchscreen.tap(198,422)
-    pg.wait_for_function('window.field.spin>.05')
+    wait_for(pg,'window.field.spin>.05')
     check(pg.evaluate('field.portrait>.95'),'portrait orbit')
     snap(pg,'upright')
     finish(pg)
@@ -155,7 +166,7 @@ def main():
     pg.locator('dialog button').tap()
     home(pg)
     pg.locator('#enter').tap()
-    pg.wait_for_function("document.body.classList.contains('flying')")
+    wait_for(pg,"document.body.classList.contains('flying')")
     pg.keyboard.press('Escape')
     finish(pg)
     home(pg)

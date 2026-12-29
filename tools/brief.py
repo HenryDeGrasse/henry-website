@@ -76,7 +76,7 @@ def chart(c):
         text(c,x,4,s,'Strong',13,red if x else ink)
 def story(c):
     text(c,0,215,'The missing $20 credit','Serif',29)
-    text(c,0,190,'VIP follow-up   /   third matched trial','Mono',10,grey)
+    text(c,0,190,'VIP credit follow-up   /   third matched trial','Mono',10,grey)
     for x,s in [(0,'Evidence'),(225,'Browser only'),(367,'Browser + tools')]:
         text(c,x,149,s,'Strong',12)
     for i,(name,a,b) in enumerate([('Ticket','Closed and tagged','Closed and tagged'),('Customer message','Credit confirmed','Credit confirmed'),('New refund on order','None','$20.00'),('Task result','Failed','Passed')]):
@@ -98,8 +98,11 @@ def write(tmp):
     text(c,54,176,'How far the comparison goes','Serif',25)
     paragraph(c,152,'These were five development tasks, four easy and one medium. None involved an interruption. The tool menu changed the prompt as well as the actions available. This pilot cannot isolate a tool effect or estimate performance across all 170 tasks.')
     rule(c,80,54)
-    text(c,54,57,'Source    supportops-universe   /   72fc5e7   /   results and walkthrough','Mono',9,red)
-    c.linkURL(f'https://github.com/{REPO}/blob/{COMMIT}/docs/results.md',(54,51,461,70),relative=0)
+    text(c,54,57,'supportops-universe   /   72fc5e7','Mono',9,grey)
+    for x,label,doc in [(265,'Pilot results','results'),(361,'Credit walkthrough','demo_walkthrough')]:
+        text(c,x,57,label,'Mono',9,red)
+        c.linkURL(f'https://github.com/{REPO}/blob/{COMMIT}/docs/{doc}.md',
+                  (x,51,x+pdfmetrics.stringWidth(label,'Mono',9),70),relative=0)
     text(c,526,57,'1 / 1','Mono',9,grey)
     c.save()
     for name,draw in [('episodes',chart),('credit',story)]:

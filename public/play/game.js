@@ -304,7 +304,7 @@ function render(fresh = false) {
     title = 'Opening roll';
     message = 'You play ivory. The higher die goes first and uses both numbers.';
     button = 'Roll dice';
-    caption = 'Move 24 → 1. Bear off all 15 to win.';
+    caption = 'Move from 24 toward 1. Bear off all 15 to win.';
   } else if (phase === 'computer') {
     title = candidates.length ? 'Computer’s turn' : 'Computer passes';
     message = !candidates.length ? 'Red has no legal moves.' :

@@ -39,7 +39,7 @@ python3 -m venv .venv
 .venv/bin/python tests/game/walkthrough.py
 ```
 
-The site suite checks keyboard focus, timing, touch, scrolling, reduced motion, no-script navigation, multiple viewport sizes, figures, game turns and request failures. See [game checks](tests/game/README.md) for seeded full-game tests. The playable board has a small browser opponent and no server-side player state.
+The site suite checks keyboard focus, timing, touch, scrolling, reduced motion, no-script navigation, multiple viewport sizes, figures, game turns and request failures. For live checks over HTTPS, pass `--no-screenshots` to the site suite and omit `--out` from the game checks. Playwright 1.66.1 injects a temporary inline stylesheet when taking a WebKit screenshot. The production policy disallows inline styles. Capture screenshots with the local build, or use video recording on the live site. See [game checks](tests/game/README.md) for seeded full-game tests. The playable board has a small browser opponent and no server-side player state.
 
 ## Sources and credits
 

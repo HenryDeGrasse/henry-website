@@ -107,7 +107,14 @@ def exercise(browser, engine, width, height, *, mode='default'):
               'reduced motion shows a complete static city')
         check(all(x.endswith('city-still.webp') for x in paths if '/art/' in x), 'no automatic motion data')
         act('.plate .stillness')
-        page.wait_for_load_state('networkidle')
+        # The first still image already satisfied networkidle and aria-busy.
+        # A tap starts separate, lazy downloads for the four moving regions.
+        # Sample only once each has painted, even on a cold connection.
+        deadline = time.monotonic() + 12
+        while any(count <= 10 for _, count in life()):
+            if time.monotonic() > deadline:
+                raise AssertionError(f'{engine} {width} timed out waiting for all four animation layers')
+            page.wait_for_timeout(50)
     page.locator('.plate .painting[aria-busy=false]').wait_for()
     page.wait_for_timeout(430)
     check(frames('.plate .pigment')[0][1]>500, 'underlying city is drawn')

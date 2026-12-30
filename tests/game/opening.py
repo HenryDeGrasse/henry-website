@@ -31,6 +31,14 @@ GEOMETRY = """() => {
         rect('#tools').bottom, document.documentElement.scrollWidth-innerWidth, window.scrollY];
 }"""
 
+def wait_for_fonts(page):
+    # WebKit can dispatch a second hard reload before the first dialog paints.
+    # Give layout a frame to discover its fonts, then await the actual loads.
+    page.evaluate("""async () => {
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+        await document.fonts.ready;
+    }""")
+
 def check(browser,engine,url,size,out):
     w,h=size
     touch=w<800
@@ -40,7 +48,7 @@ def check(browser,engine,url,size,out):
     page=context.new_page()
     issues=observe(page,url)
     page.goto(url+'#opening')
-    page.evaluate('document.fonts.ready')
+    wait_for_fonts(page)
     def act(selector):
         button=page.locator(selector)
         if touch: button.tap()
@@ -119,6 +127,7 @@ def check(browser,engine,url,size,out):
         page.go_back()
         expect(page.locator('#status')).to_have_text('From point 18')
         page.reload()
+        wait_for_fonts(page)
         expect(page.locator(other)).to_have_attribute('aria-pressed','true')
         expect(page.locator('#status')).to_have_text('From point 18')
         expect(page.locator('#human .pips')).to_have_text('161 pips')
@@ -132,17 +141,19 @@ def check(browser,engine,url,size,out):
         expect(page.locator('#human .pips')).to_have_text('167 pips')
         for _ in range(2):
             act('#moves')
+            wait_for_fonts(page)
             act('#choices button:first-child')
         page.locator('#primary').click()
         page.reload()
+        wait_for_fonts(page)
         expect(page.locator('#status')).to_have_text('Your roll')
         expect(page.locator('#tag')).to_have_text('Browser opponent')
         snap('resumed')
         act('#reset')
-        # Let the dialog's italic font finish before the deliberate hard reload.
-        page.evaluate('document.fonts.ready')
+        wait_for_fonts(page)
         act('#restart button[value="reset"]')
         page.reload()
+        wait_for_fonts(page)
         expect(page.locator('#status')).to_have_text('Opening roll')
         assert not issues,issues
         print(engine,w,'both orders, alternate line, projected taps, camera, undo, reload OK',flush=True)
@@ -157,6 +168,7 @@ def private_session(browser,url):
     page=context.new_page()
     issues=observe(page,url)
     page.goto(url)
+    wait_for_fonts(page)
     page.locator('#primary').click()
     page.locator('#switch').click()
     page.locator('#switch').click()

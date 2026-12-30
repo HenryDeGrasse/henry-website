@@ -72,14 +72,25 @@ class Policy(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'file allowlist'):verify(self.site,self.manifest)
 
     def test_bad_illustration(self):
-        target=self.path/'public/assets/art/hill-1536.webp'
+        target=self.path/'public/assets/art/garden-1280.webp'
         target.write_bytes(target.read_bytes()[:-4])
         with self.assertRaisesRegex(ValueError,'WebP'):self.publish()
+
+    def test_missing_drawing_runtime(self):
+        self.manifest['site']['files'].remove('assets/ink.js')
+        with self.assertRaisesRegex(ValueError,'drawing controls'):self.publish()
+
+    def test_missing_drawing_pose(self):
+        target=self.path/'public/assets/art/library.js'
+        data=json.loads(target.read_text()[15:-2])
+        data['actors'][1][1][0]=len(data['boxes'])
+        target.write_text('export default '+json.dumps(data)+';\n')
+        with self.assertRaisesRegex(ValueError,'drawing track'):self.publish()
 
     def test_bad_candidate_in_srcset(self):
         self.publish()
         path=self.site/'index.html'
-        path.write_text(path.read_text().replace('hill-1024.webp 1024w','absent.webp 1024w'))
+        path.write_text(path.read_text().replace('library-1280.webp 1280w','absent.webp 1024w'))
         with self.assertRaisesRegex(ValueError,'broken link'):verify(self.site,self.manifest)
 
     def sample(self, key, number):

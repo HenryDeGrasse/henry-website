@@ -4,16 +4,34 @@
   const sheet = document.getElementById('work');
   const home = document.getElementById('home');
   const sketches = document.querySelectorAll('.miniature');
+  let artist;
   function illustrate(slot) {
-    if (!slot || slot.firstElementChild) return;
-    const picture = new Image(1536, 1024);
-    picture.alt = '';
-    picture.decoding = 'async';
-    picture.addEventListener('load', () => slot.classList.add('printed'), {once:true});
-    picture.sizes = slot.dataset.sizes;
-    picture.srcset = slot.dataset.srcset;
-    picture.src = slot.dataset.src;
-    slot.append(picture);
+    if (!slot || slot.dataset.requested) return;
+    slot.dataset.requested = '1';
+    const plan = slot.closest('.hill');
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+    const tiles = [...slot.querySelectorAll('.tile')];
+    for (const tile of tiles) {
+      const picture = new Image(3348, Number(tile.dataset.height));
+      picture.alt = '';
+      picture.decoding = 'async';
+      picture.addEventListener('load', () => {
+        tile.classList.add('drawn');
+        if (tiles.every(t => t.classList.contains('drawn'))) slot.classList.add('printed');
+      }, {once:true});
+      // The overview and the detailed views use the same drawing coordinates.
+      const width = tile.clientWidth * devicePixelRatio < (plan ? 980 : 595) ? 640 : 1280;
+      picture.src = '/assets/art/' + tile.dataset.room + (still ? '-still-640.webp' : '-' + width + '.webp');
+      tile.append(picture);
+    }
+    if (!artist) {
+      const style = document.createElement('link');
+      style.rel = 'stylesheet';
+      style.href = '/assets/ink.css';
+      document.head.append(style);
+      artist = import('/assets/ink.js');
+    }
+    artist.then(module => module.mount(slot, Boolean(still)));
   }
   function showSection(target) {
     const section = target?.closest('.chapter, #work');

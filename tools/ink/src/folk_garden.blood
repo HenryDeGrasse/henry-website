@@ -1,0 +1,59 @@
+/// Each opening takes seven seconds. The dice settle before the two moves.
+/// Reusing held poses keeps the moving drawings small even during the long pause.
+namespace city
+
+fn Stage.table_turn(mut s: Stage, part: u32, at: V3, start: u64, length: u64, rewind: u64) {
+    let shots = [Shot { who: part, part: 1, t: f(q) / f(length), at } for q in 0..length + 1]
+    let track: Vec<Beat> = []
+    for q in 0..84 {
+        let c: u64 = if q < start { 0 } else if q < start + length { q - start }
+            else if q < rewind { length } else if q < rewind + length { rewind + length - q } else { 0 }
+        track.push(Beat { cel: c.to_u32(), at })
+    }
+    s.actors.push(Actor { shots, track, fixed: true, ppm: 90.0 })
+}
+
+fn garden_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(418)
+    s.part(0, pool_point(0.0, 0.0, -10.5), 12, 2, 58.0)
+    s.table_turn(1, on_tables(0.0, 4.1), 22, 11, 72)
+    s.table_turn(2, on_tables(1.8, 3.0), 38, 10, 61)
+    s.table_turn(3, on_tables(2.94, 0.0), 2, 14, 84)
+    s.table_turn(4, on_tables(4.17, 0.0), 4, 14, 84)
+    s.part(5, pool_point(-8.91, 0.82, 2.14), 14, 3, 99.0)
+    s.part(6, pool_point(8.91, 0.82, 2.14), 14, 3, 99.0)
+    s.late(17)
+
+    // Spectators overlooking the court. A child leaves crumbs on the lowest step.
+    let people = s.actors.len()
+    let visit = s.dress(lady(18, CORAL, WHITE))
+    s.stay(visit, v3(2.52, 1.32, -9.72), -0.36, holding(.Stand, .Parasol, AMBER), 9, 4)
+    let student = s.dress(hatted(gentleman(12, TEAL, CREAM, NAVY), .Beret, RUST, WHITE))
+    s.stay(student, v3(7.91, 1.31, -9.39), -0.67, Doing { act: .Read, high: 0.48 }, 9, 4)
+    let child = s.dress(hatted(girl(7, CRIMSON, CREAM), .Straw, SAND, CRIMSON))
+    s.stay(child, v3(10.47, 0.12, -6.07), -1.24, doing(.Feed), 12, 3)
+    for i in people..s.actors.len() { s.actors[i].ppm = 118.0 }
+
+    // One slow white swan and four koi skirt the lilies.
+    let wildlife = s.actors.len()
+    s.glide(Doing { act: .Swan }, [pool_point(-1.97, 0.0, 10.01), pool_point(0.77, 0.0, 9.73),
+        pool_point(2.50, 0.0, 10.61), pool_point(1.54, 0.0, 11.60),
+        pool_point(-0.62, 0.0, 11.97), pool_point(-2.26, 0.0, 11.36)], 222, 9, 4)
+    let carp: [(f32, f32, f32); 4] = [(-11.27, 1.55, 0.57), (-11.71, 2.18, 0.79), (3.45, 10.91, 0.75), (-2.38, 12.47, 0.54)]
+    for i in 0..4 {
+        let (x,z,r) = carp[i]
+        s.glide(Doing { act: .Koi, dye: if i % 2 == 0 { SCARLET } else { ORANGE } },
+            [pool_point(x + r, 0.013, z), pool_point(x, 0.013, z + 0.77 * r),
+             pool_point(x - r, 0.013, z), pool_point(x, 0.013, z - 0.74 * r)], 110 + i * 12, 9, 4)
+    }
+    // Doves in the high air flanking the mill crown. Their silhouettes share the same cels.
+    let sky = EYE.mul(-8.2)
+    for side in [-1.0f32, 1.0] {
+        s.glide(Doing { act: .Dove }, [sky.go(RIGHT, 7.08 * side).go(UP, 13.75),
+            sky.go(RIGHT, 10.68 * side).go(UP, 14.64), sky.go(RIGHT, 14.24 * side).go(UP, 12.75),
+            sky.go(RIGHT, 11.32 * side).go(UP, 11.94), sky.go(RIGHT, 8.09 * side).go(UP, 12.12)], 82, 10, 6)
+        if side > 0.0 { s.late(28) }
+    }
+    for i in wildlife..s.actors.len() { s.actors[i].ppm = 92.0 }
+    s
+}

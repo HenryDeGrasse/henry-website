@@ -1,0 +1,697 @@
+/// The Water Garden. The pool is a giant game of tables, and the mill carries the hours around it.
+/// Drawn for Henry deGrasse using Kevin Ngo's MIT-licensed city construction and ink toolkit.
+namespace city
+
+/// The promenade runs across the sheet. Positive z is downstream from the wheel.
+fn sluice_view() -> Xf { turn_y(PI * 0.25) }
+fn pool_point(x: f32, y: f32, z: f32) -> V3 { sluice_view().point(v3(x, y, z)) }
+fn tables_plane() -> Xf { shift(0.0, 1.45, 2.10).then(turn_x(0.105)) }
+fn on_tables(x: f32, z: f32) -> V3 { sluice_view().then(tables_plane()).point(v3(x, 0.0, z)) }
+
+/// Twelve points per side, six on each leaf. Positions count down toward the near right corner.
+fn tables_x(point: u64) -> f32 {
+    let p = if point > 12 { 25 - point } else { point }
+    if p <= 6 { 0.91 + 1.095 * f(6 - p) } else { -0.91 - 1.095 * f(p - 7) }
+}
+fn tables_z(point: u64, row: u64) -> f32 {
+    (if point > 12 { -1.0f32 } else { 1.0 }) * (4.67 - f(row) * 0.88)
+}
+
+/// A lathe-cut playing man with a brass bead around a dished face.
+fn Kit.table_man(mut k: Kit, x: f32, y: f32, z: f32, light: bool) {
+    let ink_ = k.look
+    let pigment = k.dye
+    k.look = PAINTED
+    k.dye = if light { IVORY } else { NAVY }
+    k.turned(x, y, z, [v2(0.0, 0.01), v2(0.377, 0.01), v2(0.418, 0.05), v2(0.418, 0.17),
+        v2(0.38, 0.208), v2(0.30, 0.216), v2(0.278, 0.181), v2(0.0, 0.181)], 24)
+    k.dye = 0
+    k.look = GILT
+    k.turned(x, y, z, [v2(0.345, 0.215), v2(0.337, 0.224), v2(0.319, 0.219)], 24)
+    k.dye = if light { OCHRE } else { AMBER }
+    k.flat([v3(x, y + 0.19, z + 0.156), v3(x + 0.10, y + 0.19, z),
+            v3(x, y + 0.19, z - 0.156), v3(x - 0.10, y + 0.19, z)])
+    k.dye = pigment
+    k.look = ink_
+}
+
+/// One of the two dice. The top faces are 3 and 1. Opposite faces add up to seven.
+fn Kit.garden_die(mut k: Kit, which: u64) {
+    k.look = PAINTED
+    k.dye = WHITE
+    let r: f32 = 0.346
+    k.box(-r, -r, -r, r, r, r)
+    let faces: [u64; 6] = if which == 0 { [3, 4, 2, 5, 6, 1] } else { [1, 6, 2, 5, 3, 4] }
+    for i in 0..6 {
+        let n = faces[i]
+        let back = k.put(if i == 0 { Xf {} } else if i == 1 { turn_x(PI) }
+            else if i == 2 { turn_x(PI * 0.5) } else if i == 3 { turn_x(-PI * 0.5) }
+            else if i == 4 { turn_z(-PI * 0.5) } else { turn_z(PI * 0.5) })
+        k.dye = if n == 1 { SCARLET } else { NAVY }
+        for j in 0..9 {
+            if (j == 4 && n % 2 == 1) || ((j == 0 || j == 8) && n >= 2) ||
+                ((j == 2 || j == 6) && n >= 4) || ((j == 3 || j == 5) && n == 6) {
+                let w: f32 = if n == 1 { 0.094 } else { 0.061 }
+                k.ball(v3((f(j % 3) - 1.0) * 0.175, r + 0.003, (f(j / 3) - 1.0) * 0.175), v3(w, 0.012, w), 8)
+            }
+        }
+        k.at = back
+    }
+    k.dye = 0
+}
+
+/// The two walnut leaves are framed by a double band of brass with star inlays.
+fn Kit.water_tables(mut k: Kit) {
+    let back = k.put(tables_plane())
+    k.look = HULL
+    k.box(-7.55, -0.51, -5.75, 7.55, -0.09, 5.75)
+    k.look = GILT
+    k.box(-7.60, -0.42, -5.78, 7.60, -0.36, 5.78)
+    k.look = PAINTED
+    k.dye = SAND
+    k.box(-7.21, -0.10, -5.40, 7.21, 0.0, 5.40)
+    k.dye = 0
+    k.look = WOOD
+    k.box(-0.36, -0.04, -5.66, 0.36, 0.23, 5.66)
+    for sign in [-1.0f32, 1.0] {
+        k.look = HULL
+        k.block(0.0, -0.17, sign * 5.47, 15.17, 0.45, 0.58)
+        k.block(sign * 7.24, -0.17, 0.0, 0.62, 0.45, 10.38)
+        k.look = GILT
+        k.block(sign * 0.29, 0.231, 0.0, 0.038, 0.01, 10.35)
+        for side in [-1.0f32, 1.0] {
+            k.block(0.0, 0.281, sign * (5.47 + 0.20 * side), 15.05, 0.014, 0.034)
+            k.block(sign * (7.24 + 0.216 * side), 0.281, 0.0, 0.034, 0.014, 10.62)
+            k.star(sign * 7.24, 0.295, side * 5.47, 0.196, 4, OCHRE, IVORY, AMBER)
+            for j in 0..5 {
+                let x = sign * (0.50 + 1.31 * f(j))
+                k.flat([v3(x - 0.18, 0.30, side * 5.47), v3(x, 0.30, side * 5.56),
+                    v3(x + 0.18, 0.30, side * 5.47), v3(x, 0.30, side * 5.38)])
+            }
+        }
+        for j in 0..6 {
+            let x = sign * (0.91 + 1.095 * f(j))
+            k.star(x, 0.296, -5.47, 0.108, 4, AMBER, IVORY, RUST)
+            k.star(x, 0.296, 5.47, 0.108, 4, AMBER, IVORY, RUST)
+        }
+        // Knuckle of a hinge, brackets, and a handle on the apron.
+        k.rod(v3(0.0, 0.26, sign * 3.3), v3(0.0, 0.26, sign * 4.40), 0.09, 10)
+        k.block(sign * 5.65, -0.44, 5.77, 0.87, 0.49, 0.065)
+        k.look = IRON
+        k.rod(v3(sign * 5.43, -0.22, 5.84), v3(sign * 5.87, -0.22, 5.84), 0.035, 8)
+        k.look = GOLD
+        for q in 0..2 { k.ball(v3(sign * (5.42 + 0.46 * f(q)), -0.23, 5.88), v3(0.068, 0.068, 0.068), 10) }
+    }
+    k.star(0.0, 0.238, 0.0, 0.295, 4, AMBER, CREAM, OCHRE)
+    for p in 1..25 {
+        let x = tables_x(p)
+        let side: f32 = if p > 12 { -1.0 } else { 1.0 }
+        // Alternate the two colors all the way around the track.
+        k.look = PAINTED
+        k.dye = if p % 2 == 0 { PETROL } else { SCARLET }
+        k.flat([v3(x - 0.522, 0.008, side * 5.147), v3(x + 0.522, 0.008, side * 5.147), v3(x, 0.008, side * 0.66)])
+        k.faint_mark([v3(x - 0.433, 0.016, side * 5.1), v3(x, 0.016, side * 1.044), v3(x + 0.433, 0.016, side * 5.1)], 1.45, 1, 0.84)
+        k.dye = 0
+    }
+    // Two men take the 3–1 opening in the animated layer.
+    let rack: [(u64, u64, bool); 8] = [(24, 2, true), (13, 5, true), (8, 2, true), (6, 4, true),
+        (1, 2, false), (12, 5, false), (17, 3, false), (19, 5, false)]
+    for r in rack {
+        for n in 0..r.1 { k.table_man(tables_x(r.0), 0.01, tables_z(r.0, n), r.2) }
+    }
+    k.at = back
+    // Both leaves rest on carved piers just above the pool.
+    for side in [-1.0f32, 1.0] {
+        for j in 0..3 {
+            let x = side * (0.76 + f(j) * 2.94)
+            for z in [-3.15f32, 7.10] {
+                let h: f32 = if z < 0.0 { 1.64 } else { 0.58 }
+                k.look = CARVED
+                k.turned(x, 0.0, z, [v2(0.49, -0.12), v2(0.47, 0.11), v2(0.37, 0.18), v2(0.30, h - 0.18),
+                    v2(0.43, h - 0.12), v2(0.52, h - 0.09), v2(0.53, h)], 10)
+            }
+        }
+    }
+}
+
+/// The mill has twelve identical spokes. One twelfth of a revolution is a seamless loop.
+fn mill_axle() -> Xf { shift(0.0, 4.72, -10.50) }
+fn Kit.lotus_mill(mut k: Kit, t: f32) {
+    let back = k.put(mill_axle().then(turn_z(-TAU * t / 12.0)))
+    for a in 0..12 {
+        let spoke = k.put(turn_z(TAU * f(a) / 12.0))
+        k.look = HULL
+        k.block(0.0, 0.17, 0.0, 0.183, 3.42, 0.22)
+        k.look = GOLD
+        k.block(0.0, 0.58, 0.125, 0.055, 2.84, 0.035)
+        // A scoop with a hammered brass lip, and a pair of leaves on its timber spoke.
+        k.look = PAINTED
+        k.dye = PETROL
+        let slant = k.put(shift(0.0, 3.62, 0.0).then(turn_z(-0.28)))
+        k.block(0.0, -0.12, 0.0, 0.18, 0.66, 1.02)
+        k.dye = 0
+        k.look = GILT
+        k.block(0.0, 0.44, 0.0, 0.22, 0.10, 1.055)
+        k.at = slant
+        let petal = k.put(turn_z(PI / 12.0))
+        k.look = WOOD
+        for side in [-1.0f32, 1.0] {
+            let path: Vec<V3> = [v3(0.0, 0.74, 0.0), v3(0.275 * side, 1.21, 0.0),
+                v3(0.514 * side, 2.1, 0.0), v3(0.36 * side, 2.65, 0.0), v3(0.0, 3.17, 0.0)]
+            k.tube(curve(path, 3), [0.048f32 for _ in 0..13], 6)
+        }
+        k.look = GILT
+        k.ball(v3(0.0, 3.40, 0.395), v3(0.11, 0.11, 0.071), 8)
+        k.at = petal
+        k.at = spoke
+    }
+    k.look = WOOD
+    for z in [-0.48f32, 0.25] { k.bar(ring2(0.0, 0.0, 3.47, 48), z, 0.33, 0.16, true) }
+    k.look = GILT
+    for r in [3.32f32, 3.60] { k.roll(ring2(0.0, 0.0, r, 48), 0.40, 0.035, true) }
+    k.at = back
+}
+
+/// Framing the wheel, a stone aqueduct with a pair of channels pouring through the plinth.
+fn Kit.headwaters(mut k: Kit) {
+    let back = k.put(mill_axle())
+    k.look = CARVED
+    let spring = arch(4.66, 1.11, 19)
+    k.bar(spring, -0.70, 0.68, 0.78, false)
+    k.look = GILT
+    k.roll(arch(4.47, 1.12, 20), 0.076, 0.063, false)
+    k.roll(arch(4.88, 1.10, 20), 0.076, 0.061, false)
+    k.look = CARVED
+    k.buds(v3(-0.31, 5.26, -0.14), v3(-3.97, 3.14, -0.14), v3(-0.3, 1.0, 0.0), 0.65, 0.225)
+    k.buds(v3(0.31, 5.26, -0.14), v3(3.97, 3.14, -0.14), v3(0.3, 1.0, 0.0), 0.65, 0.225)
+    for i in 1..20 {
+        let a = f(i) / 20.0 * PI
+        let x = cos(a) * 4.69
+        let y = sin(a) * (4.69 + 0.53 * sin(a))
+        k.look = GILT
+        k.ball(v3(x, y, 0.08), v3(0.105, 0.105, 0.070), 8)
+    }
+    // A fixed compass and axle pass through the turning spokes.
+    k.look = WOOD
+    k.rod(v3(0.0, 0.0, -1.14), v3(0.0, 0.0, 0.62), 0.53, 20)
+    k.look = GOLD
+    k.bar(ring2(0.0, 0.0, 0.74, 28), 0.33, 0.19, 0.23, true)
+    let rose = k.put(shift(0.0, 0.0, 0.61).then(turn_x(PI * 0.5)))
+    k.look = PAINTED
+    k.dye = PETROL
+    k.lathe([v2(0.7, -0.26), v2(0.63, 0.11), v2(0.0, 0.11)], 24)
+    k.dye = 0
+    k.star(0.0, 0.123, 0.0, 0.505, 8, RUST, WHITE, AMBER)
+    k.at = rose
+    // The sun at the crown catches the last light.
+    k.look = GOLD
+    k.ball(v3(0.0, 5.30, 0.02), v3(0.31, 0.25, 0.24), 14)
+    k.rod(v3(0.0, 5.0, -0.20), v3(0.0, 6.70, -0.20), 0.09, 8)
+    k.bar(ring2(0.0, 6.27, 0.63, 32), -0.2, 0.08, 0.08, true)
+    let sun = k.put(shift(0.0, 6.27, -0.06).then(turn_x(PI * 0.5)))
+    k.star(0.0, 0.03, 0.0, 0.90, 8, OCHRE, LEMON, AMBER)
+    k.at = sun
+    k.at = back
+    for side in [-1.0f32, 1.0] {
+        // Buttressed towers, each with a small pierced cupola.
+        let x = side * 4.81
+        let foot = k.put(shift(x, 0.0, -10.49))
+        k.look = STONE
+        k.box(-0.83, -0.1, -1.05, 0.83, 5.73, 1.04)
+        k.look = CARVED
+        k.shelf(-0.85, -1.08, 0.85, 1.06, 5.66, 0.20, 0.25)
+        for u in [-0.66f32, 0.66] {
+            k.turned(u, 0.0, 1.04, [v2(0.27, 0.0), v2(0.27, 0.45), v2(0.19, 0.6), v2(0.185, 4.65),
+                v2(0.227, 4.76), v2(0.18, 4.90), v2(0.20, 5.37), v2(0.27, 5.54), v2(0.27, 5.73)], 10)
+            k.pinnacle(u, 5.9, 0.91, 0.38, 0.52, 0.95)
+        }
+        k.look = CARVED
+        k.prism(arch_ring(0.0, 0.41, 0.60, 3.70, 1.8, 9), 1.04, 1.25)
+        k.foil(0.0, 5.09, 0.41, 5, 1.09, 0.10, PI * 0.5)
+        k.look = VOID
+        k.prism(opening(0.0, 0.1, 0.44, 3.58, 1.72, 9), 1.05, 1.08)
+        k.look = CARVED
+        k.turned(0.0, 5.87, -0.10, [v2(1.0, 0.0), v2(0.95, 0.20), v2(0.8, 0.30), v2(0.8, 1.68), v2(0.98, 1.77), v2(1.0, 1.84)], 8)
+        k.arcade(-0.71, 0.71, 6.16, 1.26, 3, 0.57)
+        k.tide_cap(side)
+        k.look = CARVED
+        k.block(0.0, 3.64, 1.38, 1.12, 0.22, 0.9)
+        k.fall(-0.44, 0.44, [v2(1.13, 3.91), v2(1.80, 3.9), v2(2.05, 3.8), v2(2.26, 3.37), v2(2.42, 2.17), v2(2.51, 0.02)])
+        k.foam(0.0, 0.0, 2.56, 0.84, 0.47, 27)
+        k.ripples(0.0, 0.0, 3.18, 1.05, 0.55, 6)
+        k.at = foot
+        // Legs hold the axle above the stream.
+        k.look = HULL
+        k.rod(v3(0.0, 4.7, -11.16), v3(side * 2.37, 0.0, -11.56), 0.17, 7)
+        k.rod(v3(0.0, 4.7, -11.16), v3(4.45 * side, 4.68, -11.16), 0.19, 7)
+        k.lilies(2.4 * side, 0.0, -6.73, 1.6, 0.56, 10, [ROSE, CREAM])
+    }
+    k.ripples(0.0, 0.0, -8.21, 3.2, 1.4, 13)
+}
+
+pub fn garden() -> Room {
+    let k = Kit.new(184)
+    k.island(ROSE, 97, [v3(0.0, -4.15, -0.92), v3(1.0, -7.22, -4.57)])
+    k.look = WATER
+    k.ground(-12.0, -12.0, 12.0, 12.0, 0.0)
+    let back = k.put(sluice_view())
+    k.headwaters()
+    k.millrace()
+    k.fan_maple()
+    k.water_tables()
+    k.lily_channel()
+    for sign in [-1.0f32, 1.0] { k.lotus_dock(sign) }
+    k.at = back
+    k.purple_walk()
+    k.spill(-4.15, -0.92, 12.0, 4.25)
+    let east = k.put(turn_y(PI * 0.5))
+    k.spill(-7.22, -4.57, 12.0, 3.77)
+    k.at = east
+    let looks = all_looks()
+    repaint(mut looks, STONE, v3(0.89, 0.83, 0.69))
+    repaint(mut looks, CARVED, v3(0.975, 0.916, 0.78))
+    repaint(mut looks, KERB, v3(0.90, 0.84, 0.68))
+    repaint(mut looks, WATER, v3(0.105, 0.61, 0.61))
+    looks[LEAF.to_u64()] = Look { ember: v3(0.25, 0.49, 0.19), ..looks[LEAF.to_u64()] }
+    let tint = Tint { shade: v3(0.43, 0.31, 0.16), deep: v3(0.62, 0.45, 0.24) }
+    let day = Daylight { lamps: k.lamps.clone() }
+    Room { kit: k, looks, paints: dyes(), day, hand: Hand { cross: 9 }, tint, left: 18.6, right: 18.6, top: 17.5, bottom: 13.0 }
+}
+
+fn garden_move(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    let back = k.put(sluice_view())
+    if i == 0 { k.lotus_mill(t) }
+    if i == 5 || i == 6 { k.table_keeper(if i == 5 { -1.0 } else { 1.0 }, t) }
+    if i >= 1 && i <= 4 {
+        let plane = k.put(tables_plane())
+        if i < 3 {
+            let p = if i == 1 { 8u64 } else { 6u64 }
+            let row = if i == 1 { 2u64 } else { 4u64 }
+            let u = ease(t)
+            k.table_man(mix(tables_x(p), tables_x(5), u), 0.015 + 1.18 * sin(t * PI),
+                mix(tables_z(p, row), tables_z(5, i - 1), u), true)
+        } else {
+            let side: f32 = if i == 3 { -1.0 } else { 1.0 }
+            let bounce = abs(sin(t * TAU)) * (1.1 - 0.71 * t)
+            let pose = shift(3.54 + side * (0.63 + 0.21 * sin(t * PI)), 0.358 + bounce * 1.55, side * 0.09)
+                .then(turn_y(side * (0.206 + TAU * t))).then(turn_x(TAU * t))
+            let die = k.put(pose)
+            k.garden_die(i - 3)
+            k.at = die
+        }
+        k.at = plane
+    }
+    k.at = back
+}
+
+/// A maple trained in a double bow, with twisted roots gripping the moss bank.
+/// Each umbrella of leaves grows from one of the knots along the left or right leader.
+fn Kit.fan_maple(mut k: Kit) {
+    let hill = Knoll { x: -10.88, y: 0.0, z: -2.51, r: 2.28, tall: 1.45, seed: 841 }
+    k.knoll(hill, 29)
+    let d = dice(728)
+    let green: [u32; 4] = [SAGE, GREEN, EMERALD, DEEP_GREEN]
+    for i in 0..63 {
+        let a = d.roll() * TAU
+        let r = d.span(0.85, 2.20)
+        let x = hill.x + r * cos(a)
+        let z = hill.z + r * sin(a)
+        k.bloom(v3(x, hill.at(x, z) + 0.12, z), v3(0.0, 1.0, 0.1), d.span(0.15, 0.35),
+            if i % 3 == 0 { AMBER } else { WHITE }, ORANGE, 7)
+    }
+    k.bush(-12.60, 0.22, -1.57, 0.76, 1.15, green, WHITE, 18)
+    k.bush(-9.89, 0.91, -1.42, 0.57, 0.68, green, ROSE, 12)
+    let back = k.put(shift(hill.x, 1.25, hill.z))
+    let bark: Vec<V3> = [v3(0.0, -0.4, 0.0), v3(-0.55, 1.2, -0.23), v3(-0.15, 2.67, -0.08),
+        v3(0.75, 4.05, 0.07), v3(0.67, 5.21, -0.18), v3(-0.35, 6.43, -0.27),
+        v3(-0.59, 7.78, 0.0), v3(0.15, 8.74, 0.25), v3(0.13, 9.84, 0.07)]
+    k.look = BARK
+    k.tube(curve(bark, 4), [mix(0.55, 0.055, f(i) / 32.0) for i in 0..33], 13)
+    for n in 0..9 {
+        let a = TAU * f(n) / 9.0
+        let path: Vec<V3> = [v3(2.00 * cos(a), -0.82, 2.00 * sin(a)), v3(1.50 * cos(a), -0.07, 1.50 * sin(a)),
+            v3(0.78 * cos(a), 0.36, 0.78 * sin(a))]
+        for j in 1..6 { path.push(bark[j].add(v3(cos(a + f(j) * 0.7), 0.0, sin(a + f(j) * 0.7)).mul(0.51 - 0.04 * f(j)))) }
+        let roots = curve(path, 3)
+        k.tube(roots, [if i < 5 { 0.046 + f(i) * 0.047 } else { 0.285 - f(i - 5) * 0.016 } for i in 0..roots.len()], 7)
+    }
+    let fans: Vec<(u64,V3,f32)> = [
+        (2, v3(-3.91, 4.68, 0.0), 1.22), (3, v3(-2.01, 5.05, 1.05), 1.46),
+        (3, v3(3.62, 5.48, 0.37), 1.16), (3, v3(2.34, 5.68, 1.55), 1.06),
+        (4, v3(2.58, 6.69, -1.08), 1.60), (4, v3(-1.31, 6.15, -1.44), 1.68),
+        (5, v3(-3.02, 7.55, -0.27), 1.90), (5, v3(-1.44, 7.84, 1.87), 1.06),
+        (5, v3(0.66, 7.22, 2.10), 1.19), (5, v3(2.40, 8.01, 0.61), 1.45),
+        (6, v3(0.52, 8.23, -1.61), 1.54), (6, v3(-1.94, 8.96, 0.07), 1.42),
+        (7, v3(1.65, 9.35, -0.01), 1.13), (7, v3(0.18, 9.21, 1.28), 1.03),
+        (8, v3(0.03, 10.01, -0.16), 1.65)]
+    for fan in fans {
+        let o = bark[fan.0]
+        let p = fan.1.add(v3(0.0, -0.15, 0.0))
+        let bend_ = o.lerp(p, 0.40).add(v3(d.sway(0.32), 0.19, d.sway(0.25)))
+        let knot = bend_.lerp(p, 0.64).add(v3(d.sway(0.20), -0.45, d.sway(0.15)))
+        k.look = BARK
+        k.tube(curve([o, bend_, knot, p], 4), [mix(0.26, 0.035, f(i) / 12.0) for i in 0..13], 8)
+        for j in 0..6 {
+            let a = d.roll() * TAU
+            let end = p.add(v3(cos(a) * fan.2 * d.span(0.55, 0.86), d.sway(0.18), sin(a) * fan.2 * 0.72))
+            k.tube(curve([knot, knot.lerp(end, 0.52).add(v3(0.0, 0.18, 0.0)), end], 3), [mix(0.071, 0.012, f(i) / 6.0) for i in 0..7], 5)
+        }
+        k.pad_of_leaves(fan.1, fan.2, fan.2 * 0.40, 0.239, [AMBER, ORANGE, SCARLET, SCARLET, CRIMSON, WINE])
+    }
+    for p in [v3(-3.15, 4.07, 0.41), v3(2.11, 5.08, 1.0), v3(-1.44, 4.90, 1.52), v3(0.27, 6.7, 2.3)] {
+        k.mark([p, p.add(v3(0.0, -0.98, 0.0))], 2.0, 0)
+        let hook = k.put(shift(p.x, p.y - 0.96, p.z))
+        k.lantern(0.94, 0.8)
+        k.at = hook
+    }
+    k.at = back
+    k.litter(-11.1, 0.042, -0.7, 3.84, 64, 0.19, [SCARLET, ORANGE, WINE])
+    k.petals(v3(-11.17, 0.0, -1.14), 4.03, 8.1, 22, [SCARLET, ORANGE, CRIMSON])
+}
+
+/// The east terrace bears a vine arcade, and a stream issuing from a stepped grotto.
+/// Unlike the board, this wing follows the original diagonal of the island.
+fn Kit.purple_walk(mut k: Kit) {
+    let green: [u32; 4] = [SAGE, EMERALD, GREEN, DEEP_GREEN]
+    k.look = STONE
+    k.box(-1.6, -0.15, -12.0, 11.84, 1.26, -8.68)
+    k.look = KERB
+    k.pavers(-1.58, -11.98, 11.82, -8.65, 1.21, 0.85, 663, { _, _ => 1.0 })
+    k.look = CARVED
+    k.shelf(-1.67, -11.88, 11.78, -8.69, 1.02, 0.13, 0.19)
+    let vine = k.put(shift(0.0, 1.31, -11.30))
+    for i in 0..3 {
+        let x = 0.77 + 3.49 * f(i)
+        let y: f32 = if i == 1 { 3.71 } else { 2.67 }
+        let q = k.put(shift(x, 0.0, 0.0))
+        k.look = CARVED
+        k.prism(arch_ring(0.0, 1.50, 1.78, y, 1.47, 15), -0.42, 0.18)
+        k.roll(opening(0.0, 0.0, 1.53, y, 1.47, 12), 0.20, 0.073, false)
+        k.roll(opening(0.0, 0.0, 1.76, y, 1.47, 12), 0.2, 0.069, false)
+        k.tracery(0.0, 0.0, 1.47, y, 1.47, 3, -0.05)
+        k.look = GILT
+        k.foil(0.0, y + 0.91, 0.52, 6, 0.13, 0.064, 0.0)
+        k.finial(0.0, y + 2.37, 0.0, 0.61)
+        let lamp_ = k.put(shift(0.0, y - 0.06, 0.06))
+        k.lantern(1.03, 0.73)
+        k.at = lamp_
+        k.at = q
+    }
+    for i in 0..4 {
+        let x = -0.98 + f(i) * 3.49
+        k.look = CARVED
+        k.pinnacle(x, 0.0, 0.15, 0.58, if i == 0 || i == 3 { 3.32 } else { 4.44 }, 2.31)
+    }
+    k.wisteria_vine(-0.90, 2.59, 4.40, 0.38, 1.67)
+    k.wisteria_vine(2.55, 5.92, 5.56, 0.38, 1.96)
+    k.wisteria_vine(9.42, 5.82, 4.45, 0.38, 1.68)
+    k.at = vine
+    k.cypress(10.73, 1.30, -11.10, 6.83, 0.83)
+    k.cypress(11.02, 1.30, -9.68, 4.16, 0.66)
+    k.bush(9.67, 1.31, -10.31, 0.82, 1.91, green, ROSE, 25)
+    k.bush(11.31, 1.31, -9.24, 0.58, 1.16, green, CREAM, 14)
+    k.parapet(0.78, 4.70, 1.35, -8.77, 0.74)
+    k.parapet(7.11, 9.54, 1.35, -8.77, 0.74)
+    let reading_ = k.put(shift(7.97, 1.31, -9.49).then(turn_y(-0.67)))
+    k.bench(1.08)
+    k.at = reading_
+    for x in [0.8f32, 4.7, 7.11, 9.55] { k.urn(x, 1.36, -8.81, 1.0, if x < 5.0 { ROSE } else { WHITE }) }
+    k.look = WATER
+    k.ground(5.02, -9.61, 6.81, -8.68, 1.41)
+    k.fall(5.02, 6.81, [v2(-9.44, 1.42), v2(-8.46, 1.42), v2(-8.30, 1.33), v2(-8.08, 0.59), v2(-7.91, 0.03)])
+    k.foam(5.88, 0.01, -7.77, 1.02, 0.36, 32)
+    k.ripples(5.91, 0.0, -7.31, 1.13, 0.57, 7)
+    k.steps(9.66, 11.66, 1.23, -8.69, 0.39, 6)
+    k.look = KERB
+    k.box(9.65, -0.17, -6.4, 11.73, 0.12, -4.92)
+    k.bush(11.40, 0.11, -5.53, 0.56, 1.14, green, YELLOW, 10)
+}
+
+/// Paired copper onion roofs, ribbed in brass. One has a sun pennant and one a midnight pennant.
+fn Kit.tide_cap(mut k: Kit, side: f32) {
+    let back = k.put(shift(0.0, 7.66, -0.10))
+    let cap: Vec<V2> = [v2(1.16, 0.0), v2(1.16, 0.12), v2(0.83, 0.26), v2(0.76, 0.42),
+        v2(0.86, 0.61), v2(0.98, 0.94), v2(0.95, 1.20), v2(0.82, 1.52),
+        v2(0.47, 1.89), v2(0.24, 2.23), v2(0.12, 2.60), v2(0.0, 2.74)]
+    k.look = SPIRE
+    k.lathe(cap, 24)
+    k.look = GOLD
+    for n in 0..10 {
+        let a = TAU * f(n) / 10.0
+        k.tube([v3(p.x * cos(a), p.y, p.x * sin(a)) for p in cap], [0.028], 5)
+    }
+    k.lathe([v2(0.0, 0.18), v2(1.12, 0.14), v2(1.05, 0.22), v2(0.78, 0.32)], 12)
+    k.rod(v3(0.0, 2.23, 0.0), v3(0.0, 3.97, 0.0), 0.038, 8)
+    k.ball(v3(0.0, 2.81, 0.0), v3(0.15, 0.19, 0.15), 12)
+    k.ball(v3(0.0, 3.98, 0.0), v3(0.058, 0.08, 0.058), 10)
+    k.movers.push(Mover { kind: .Flag, at: k.at, a: v3(0.0, 3.84, 0.0), b: RIGHT, s: 1.62, r: 0.54,
+        one: if side < 0.0 { SCARLET } else { LAPIS }, two: if side < 0.0 { AMBER } else { SKYBLUE }, seed: k.dice.seed() })
+    k.at = back
+}
+
+/// A tiled viewing stand for each keeper of the dice. Stone lilies float on its copper rail.
+fn Kit.lotus_dock(mut k: Kit, side: f32) {
+    let back = k.put(shift(side * 8.91, 0.0, 2.05))
+    k.look = CARVED
+    k.lathe([v2(1.49, -0.05), v2(1.46, 0.15), v2(1.35, 0.23), v2(1.39, 0.42),
+        v2(1.58, 0.57), v2(1.64, 0.69), v2(1.58, 0.77), v2(0.0, 0.77)], 12)
+    k.look = GILT
+    k.lathe([v2(1.57, 0.57), v2(1.67, 0.59), v2(1.67, 0.64), v2(1.59, 0.67)], 24)
+    k.star(0.0, 0.786, 0.0, 1.12, 12, if side < 0.0 { RUST } else { PETROL }, IVORY, AMBER)
+    for n in 0..7 {
+        let a = mix(-2.52, 0.47, f(n) / 6.0)
+        let x = side * 1.48 * cos(a)
+        let z = 1.48 * sin(a)
+        k.look = CARVED
+        k.turned(x, 0.75, z, [v2(0.11, 0.0), v2(0.12, 0.11), v2(0.063, 0.23), v2(0.09, 0.62), v2(0.12, 0.72)], 8)
+        k.bloom(v3(x, 1.61, z), v3(0.0, 1.0, 0.22), 0.43, if n % 2 == 0 { WHITE } else { ROSE }, YELLOW, 11)
+    }
+    k.look = GOLD
+    k.tube([v3(side * 1.48 * cos(mix(-2.52, 0.47, f(n) / 20.0)), 1.47, 1.48 * sin(mix(-2.52, 0.47, f(n) / 20.0))) for n in 0..21], [0.075], 7)
+    k.at = back
+}
+
+/// A round cloak, bright eyes under a hood, a little pair of boots, one wand per side.
+/// The wand and the embroidered point of the hood lag the gaze.
+fn Kit.table_keeper(mut k: Kit, side: f32, t: f32) {
+    let beat = TAU * t
+    let nod = sin(beat + 0.41)
+    let lift_ = 0.5 - 0.5 * cos(beat)
+    let direction = -side
+    let coat = if side < 0.0 { ORANGE } else { LAPIS }
+    let shade = if side < 0.0 { RUST } else { NAVY }
+    let lining = if side < 0.0 { AMBER } else { SKYBLUE }
+    let back = k.put(shift(side * 8.91, 0.82, 2.14).then(turn_y(direction * (0.62 + 0.11 * nod))))
+    for a in [-1.0f32, 1.0] {
+        k.look = LEATHER
+        k.dye = UMBER
+        k.ball(v3(a * 0.27, 0.112, 0.15), v3(0.20, 0.125, 0.32), 12)
+    }
+    k.look = FABRIC
+    k.dye = shade
+    k.lathe([v2(0.58, 0.13), v2(0.56, 0.32), v2(0.39, 0.96), v2(0.25, 1.17)], 20)
+    let lift_y = 0.083 * sin(beat)
+    let cloak = k.put(shift(0.0, lift_y, 0.0).then(turn_z(0.07 * nod)))
+    k.dye = coat
+    k.sheet(28, 8, { u, v =>
+        let a = (0.048 + 0.904 * u) * TAU
+        let r = 0.395 + (0.34 + 0.075 * sin(8.0 * a + beat)) * (1.0 - v) * (1.0 - v)
+        v3(sin(a) * r, 0.263 + 0.88 * v + 0.113 * cos(a), cos(a) * r - 0.018)
+    })
+    k.look = GILT
+    k.dye = 0
+    k.tube([v3(0.62 * sin(TAU * f(i) / 16.0), 0.36, 0.62 * cos(TAU * f(i) / 16.0)) for i in 0..17], [0.036], 5)
+    // A braided scarf and star brooch.
+    k.look = FABRIC
+    k.dye = lining
+    k.ball(v3(0.0, 1.01, 0.0), v3(0.56, 0.21, 0.49), 14)
+    k.dye = 0
+    let pin = k.put(shift(0.0, 0.94, 0.526).then(turn_x(PI * 0.5)))
+    k.star(0.0, 0.0, 0.0, 0.20, 5, AMBER, WHITE, OCHRE)
+    k.at = pin
+    // Lift the near sleeve, with a wand tapping in time with the wheel.
+    for a in [-1.0f32, 1.0] {
+        let up: f32 = if a == direction { lift_ } else { 0.04 }
+        let hand = v3(a * (0.68 + 0.13 * up), 0.66 + up * 0.56, 0.39 + up * 0.32)
+        k.look = FABRIC
+        k.dye = coat
+        k.tube([v3(a * 0.32, 1.0, 0.0), v3(a * 0.57, 0.77 + 0.18 * up, 0.17), hand], [0.24, 0.19, 0.23], 9)
+        k.dye = 0
+        k.look = GILT
+        k.ball(hand, v3(0.17, 0.16, 0.168), 10)
+        if a == direction {
+            let top = hand.add(v3(a * (0.76 - 0.55 * up), 0.61 + 0.58 * up, 0.12))
+            k.look = WOOD
+            k.rod(hand.lerp(top, -0.33), top, 0.041, 7)
+            let tip = k.put(shift(top.x, top.y, top.z).then(turn_y(-direction * 0.55)).then(turn_x(1.10)).then(turn_y(0.43 * nod)))
+            k.star(0.0, 0.0, 0.0, 0.211, 4, AMBER, WHITE, OCHRE)
+            k.at = tip
+        }
+    }
+    let face = k.put(shift(0.0, 1.63, 0.0).then(turn_x(-0.38 + 0.138 * nod)).then(turn_z(-0.085 * cos(beat))))
+    k.look = FABRIC
+    k.dye = coat
+    k.lathe([v2(0.0, -0.57), v2(0.51, -0.54), v2(0.72, -0.39), v2(0.77, -0.12),
+        v2(0.67, 0.29), v2(0.48, 0.52), v2(0.0, 0.83)], 20)
+    k.dye = lining
+    k.ball(v3(0.0, -0.075, 0.51), v3(0.605, 0.506, 0.305), 18)
+    k.dye = 0
+    k.look = VOID
+    k.ball(v3(0.0, -0.094, 0.59), v3(0.546, 0.443, 0.282), 18)
+    k.look = STARLIT
+    let open_: f32 = if abs(t - 0.71428) < 0.032 { 0.023 } else { 0.111 }
+    for a in [-1.0f32, 1.0] { k.ball(v3(a * 0.178, -0.08, 0.859), v3(0.065, open_, 0.043), 10) }
+    k.look = GOLD
+    k.ball(v3(0.0, 0.76, 0.0), v3(0.087, 0.09, 0.087), 10)
+    k.at = face
+    k.at = cloak
+    k.at = back
+}
+
+/// From the millrace into the lower basin. The back edge of the weir is under the paddles.
+fn Kit.millrace(mut k: Kit) {
+    k.look = STONE
+    k.box(-3.16, -0.23, -11.96, 3.16, 0.74, -9.18)
+    k.look = WATER
+    k.ground(-3.10, -11.90, 3.10, -9.11, 0.81)
+    k.fall(-1.75, 1.75, [v2(-9.46, 0.83), v2(-9.12, 0.83), v2(-8.83, 0.76), v2(-8.61, 0.56), v2(-8.48, 0.03)])
+    k.foam(0.0, 0.0, -8.28, 2.13, 0.32, 28)
+    k.foam(0.0, 0.808, -9.97, 1.80, 0.26, 24)
+    let green: [u32; 4] = [SAGE, GREEN, GREEN, DEEP_GREEN]
+    for side in [-1.0f32, 1.0] {
+        k.look = CARVED
+        k.block(side * 3.09, 0.70, -10.62, 0.32, 0.43, 2.98)
+        k.block(side * 2.41, 0.73, -9.18, 1.29, 0.40, 0.31)
+        k.posy(side * 2.97, 1.12, -9.38, 0.68, IVORY, AMBER)
+        k.rubble(side * 3.42, 0.0, -8.91, 0.89, 10, 0.42, 224)
+        k.reeds(side * 3.48, 0.0, -8.94, 0.61, 31, 1.26, WISTERIA)
+        k.reeds(side * 2.51, 0.0, -8.35, 0.39, 15, 0.67, WHITE)
+        k.lilies(side * 2.76, 0.0, -7.74, 0.94, 0.42, 6, [PINK, WHITE])
+        // White roses and climbing stems connect the copper hoods to the spillway.
+        let outside = k.put(shift(5.56 * side, 0.07, -9.36))
+        k.climber(-0.29, 0.29, 5.75, 3, green, WHITE, 0.19)
+        k.bush(0.03, 0.04, 0.41, 0.49, 1.11, green, ROSE, 17)
+        k.at = outside
+        let garland = k.put(shift(4.75 * side, 5.84, -9.21))
+        for i in 0..7 {
+            let u = mix(-0.86, 0.86, f(i) / 6.0)
+            k.puff(v3(u, 0.05, 0.0), v3(0.36, 0.19, 0.23), 64, 0.154, green)
+            k.bloom(v3(u, 0.08, 0.21), v3(0.02, 0.74, 0.89).norm(), 0.25, if i % 2 == 0 { CORAL } else { CREAM }, YELLOW, 12)
+            let sprig = k.put(shift(u, 0.0, 0.06))
+            k.trailer(0.31 + 0.93 * abs(u), green, WHITE, 0.34)
+            k.at = sprig
+        }
+        k.at = garland
+    }
+}
+
+/// Each lotus has the two fans of outer petals, a curled heart and a spray of gilded stamens.
+fn Kit.cup_lotus(mut k: Kit, x: f32, z: f32, r: f32, hue: u32) {
+    let base = k.put(shift(x, 0.014, z).then(scale(r, r, r)))
+    k.pad(0.0, 0.0, 0.0, 0.93, 0)
+    k.look = LEAF
+    k.dye = EMERALD
+    k.rod(v3(0.0, 0.0, 0.0), v3(0.0, 0.28, 0.0), 0.035, 6)
+    k.look = PETAL
+    for row in 0..3 {
+        let count: u64 = 9 - row
+        for i in 0..count {
+            let a = TAU * (f(i) + 0.4 * f(row)) / f(count)
+            let long = 0.76 - 0.168 * f(row)
+            let h = 0.26 + 0.22 * f(row) + k.dice.sway(0.09)
+            let back = k.put(turn_y(a))
+            k.dye = if row == 0 { hue } else if row == 1 { if i % 3 == 1 { hue } else { PINK } } else { WHITE }
+            k.sheet(4, 6, { u, v =>
+                let q = 2.0 * u - 1.0
+                let width = (0.29 - f(row) * 0.052) * sqrt(max(sin(v * PI), 0.0))
+                v3(q * width, 0.23 + h * v * v + q * q * 0.075 + 0.037 * f(row), 0.08 + long * v)
+            })
+            k.at = back
+        }
+    }
+    k.dye = AMBER
+    k.ball(v3(0.0, 0.40, 0.0), v3(0.17, 0.15, 0.17), 10)
+    k.look = GOLD
+    k.dye = 0
+    for n in 0..11 {
+        let a = TAU * f(n) / 11.0
+        let up = v3(sin(a) * 0.18, 0.58 + k.dice.sway(0.055), cos(a) * 0.18)
+        k.rod(v3(0.0, 0.35, 0.0), up, 0.014, 4)
+        k.ball(up, v3(0.034, 0.063, 0.037), 6)
+    }
+    k.at = base
+}
+
+/// Floating planting beds, worn stepping stones and flowering vines on the front of the case.
+fn Kit.lily_channel(mut k: Kit) {
+    let green: [u32; 4] = [SAGE, GREEN, JADE, DEEP_GREEN]
+    let blooms: [u32; 4] = [WHITE, PINK, ROSE, CREAM]
+    let d = dice(8357)
+    // The far bank below the maple holds a shrine among the yellow irises.
+    let bank = Knoll { x: -7.27, y: 0.0, z: -6.69, r: 1.78, tall: 1.04, seed: 1839 }
+    k.knoll(bank, 17)
+    k.shrine(-7.27, bank.at(-7.27, -6.69) - 0.14, -6.69, 1.20, 1.10)
+    k.bush(-8.26, 0.73, -6.11, 0.71, 1.14, green, WHITE, 16)
+    k.bush(-6.44, 0.58, -6.86, 0.59, 0.78, green, CRIMSON, 20)
+    k.reeds(-6.02, 0.0, -7.19, 0.46, 27, 1.38, YELLOW)
+    k.reeds(-8.28, 0.0, -5.71, 0.48, 27, 1.19, LILAC)
+    for side in [-1.0f32, 1.0] {
+        // A scalloped fringe of tiny leaves binds the inlaid board to the pool.
+        for j in 0..13 {
+            let x = side * mix(0.35, 7.4, f(j) / 12.0)
+            if abs(x) < 1.3 || abs(x) > 6.03 {
+                let line = k.put(shift(x, 0.70, 7.96))
+                for q in 0..3 {
+                    let sprig = k.put(shift(d.sway(0.24), 0.0, 0.04))
+                    k.trailer(d.span(0.39, 0.81), green, if j % 2 == 0 { ROSE } else { IVORY }, 0.29)
+                    k.at = sprig
+                }
+                k.puff(v3(0.0, 0.025, 0.05), v3(0.49, 0.22, 0.25), 76, 0.143, green)
+                k.at = line
+            }
+        }
+        k.ripples(side * 3.4, 0.0, 10.11, 2.27, 0.81, 8)
+        k.ripples(side * 10.28, 0.0, 3.04, 1.16, 0.88, 6)
+    }
+    k.lilies(-13.31, 0.0, 0.91, 1.65, 1.42, 19, blooms)
+    k.lilies(-9.31, 0.0, 5.07, 1.14, 1.62, 17, blooms)
+    k.lilies(-5.79, 0.0, 9.46, 1.57, 0.97, 14, blooms)
+    k.lilies(-3.89, 0.0, 11.11, 1.19, 0.94, 9, blooms)
+    k.lilies(0.37, 0.0, 13.66, 1.63, 0.93, 15, blooms)
+    k.lilies(4.41, 0.0, 9.12, 1.72, 0.69, 9, blooms)
+    k.lilies(8.94, 0.0, 5.14, 0.93, 1.21, 9, blooms)
+    k.lilies(11.23, 0.0, 2.19, 0.87, 1.29, 9, blooms)
+    k.reeds(-14.91, 0.0, -0.42, 0.64, 43, 1.52, YELLOW)
+    k.reeds(-13.04, 0.0, 1.79, 0.47, 26, 1.23, WISTERIA)
+    k.reeds(-9.03, 0.0, 6.72, 0.61, 54, 1.62, LILAC)
+    k.reeds(-4.84, 0.0, 10.69, 0.49, 23, 1.04, YELLOW)
+    k.reeds(0.07, 0.0, 15.34, 0.54, 51, 1.48, WISTERIA)
+    k.reeds(5.47, 0.0, 9.54, 0.58, 43, 1.39, WHITE)
+    k.reeds(8.96, 0.0, 5.56, 0.41, 24, 1.48, WISTERIA)
+    k.reeds(10.83, 0.0, 3.83, 0.49, 32, 1.62, YELLOW)
+    k.reeds(10.96, 0.0, -0.24, 0.40, 36, 1.39, CREAM)
+    k.rubble(-14.85, 0.0, -0.48, 0.70, 6, 0.47, 711)
+    k.rubble(-8.95, 0.0, 6.85, 0.53, 6, 0.57, 716)
+    k.rubble(0.21, 0.0, 15.38, 0.66, 8, 0.52, 712)
+    k.rubble(5.63, 0.0, 9.53, 0.65, 9, 0.58, 719)
+    k.rubble(11.01, 0.0, 4.15, 0.45, 7, 0.48, 720)
+    k.cup_lotus(-13.45, 0.57, 0.81, ROSE)
+    k.cup_lotus(-9.71, 4.90, 0.67, WISTERIA)
+    k.cup_lotus(-5.92, 9.32, 0.84, BLUSH)
+    k.cup_lotus(-3.77, 11.27, 0.53, CORAL)
+    k.cup_lotus(0.61, 13.90, 1.04, ROSE)
+    k.cup_lotus(4.48, 9.0, 0.81, WISTERIA)
+    k.cup_lotus(8.27, 5.75, 0.75, ROSE)
+    k.cup_lotus(11.31, 2.65, 0.58, BLUSH)
+    k.ripples(-1.37, 0.0, 11.1, 2.61, 1.10, 13)
+    k.ripples(-10.9, 0.0, 3.56, 1.04, 0.52, 10)
+    k.ripples(6.96, 0.0, 8.53, 0.65, 0.73, 6)
+    // The way out to the tables is a necklace of stepping stones.
+    for n in 0..5 {
+        let x = -12.97 + 0.83 * f(n)
+        let z = 3.15 + 1.24 * sin(0.83 * f(n))
+        let r = 0.36 + d.sway(0.058)
+        k.look = KERB
+        k.turned(x, 0.0, z, [v2(r, -0.11), v2(r, 0.15), v2(r * 0.81, 0.22), v2(0.0, 0.236)], 9)
+    }
+}

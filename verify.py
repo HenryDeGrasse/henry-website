@@ -27,7 +27,7 @@ class Links(HTMLParser):
                     pieces=option.strip().split()
                     require(len(pieces)==2 and re.fullmatch(r'[1-9][0-9]*w',pieces[1]), 'bad image candidate')
                     self.refs.append((tag,pieces[0]))
-        for key in ('href','src','poster','action','data-src'):
+        for key in ('href','src','poster','action','data-src','data-full','data-cast'):
             if key in attr:
                 self.refs.append((tag,attr[key]))
 
@@ -56,6 +56,21 @@ def approved_files(manifest):
             paths.add('assets/reader.js')
             paths.update(base+f['file'] for f in item['figures'])
     return paths
+
+def check_drawing(source):
+    """Each room is a data-only ES module. Catch mismatched or truncated exports."""
+    require(source.startswith('export default ') and source.endswith(';\n'), 'invalid drawing module')
+    drawing=json.loads(source[15:-2])
+    require(drawing['w']==3348 and 0<drawing['h']<=4096 and 0<drawing['scale']<=1, 'invalid drawing scale')
+    require(len(drawing['pens'])==24 and all(re.fullmatch('[M0-9 -]*',p) for p in drawing['pens']),
+            'incomplete pen paths')
+    boxes=drawing['boxes']
+    require(boxes and drawing['actors'] and all(len(b)==6 and min(b[2:4])>0 for b in boxes),
+            'missing animation cells')
+    for mote,seq,spin in drawing['actors']:
+        require(mote in (0,1) and seq and len(seq)%5==0 and all(type(x) is int for x in seq)
+                and all(-1<=i<len(boxes) for i in seq[::5]+seq[1::5]), 'invalid drawing track')
+        require(spin is None or (len(spin)==3 and spin[2]!=0), 'invalid drawing rotation')
 
 def verify(root, manifest):
     index=(root/'index.html').read_text()
@@ -89,8 +104,12 @@ def verify(root, manifest):
         if path.suffix=='.css':
             links.extend((name,'css',s.strip(chr(39)+chr(34))) for s in re.findall(r'url\(([^)]+)\)', source))
         if path.suffix=='.js':
+            if name.startswith('assets/art/'):
+                check_drawing(source)
             links.extend((name,'js',s) for s in re.findall(r"""\bfrom\s+['"]([.]/[^'"]+)['"]""",source))
     require(set(files)==approved_files(manifest),'release differs from file allowlist')
+    require({'assets/ink.css','assets/ink.js','assets/art/gothic-world-LICENSE.txt'}<=files.keys(),
+            'missing drawing controls or attribution')
     for name,tag,ref in links:
         if ref.startswith('data:image/') and tag in ('link','img','css'): continue
         parsed=urlsplit(ref)

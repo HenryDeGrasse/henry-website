@@ -1,0 +1,536 @@
+/// The Library of Two Lights. A leaf rises from the great book, and the ink in
+/// its gutter sets two quills writing at opposite ends of the reading room.
+namespace city
+
+const LIB_LOFT: f32 = 4.05
+const LIB_CASE: f32 = 7.62
+const LIB_WIDTH: f32 = 3.72
+const LIB_HALF: f32 = 2.36
+const LIB_TIME: f32 = 1.24
+
+fn lib_timepiece() -> Xf { lib_wing(false).then(shift(1.73, 5.99, 0.69)) }
+fn lib_scope() -> Xf { shift(6.41, 0.0, -3.05).then(turn_y(1.81)) }
+
+/// The spine, the star in the window and the reader at the near corner all
+/// lie on this axis. Along the two wings the usual island axes still apply.
+fn lib_axis() -> Xf { turn_y(PI * 0.25) }
+fn lib_point(x: f32, y: f32, z: f32) -> V3 { lib_axis().point(v3(x, y, z)) }
+fn lib_wing(left: bool) -> Xf {
+    if left { turn_y(PI * 0.5).then(scale(-1.0, 1.0, 1.0)).then(shift(0.0, 0.0, -11.35)) }
+    else { shift(0.0, 0.0, -11.35) }
+}
+fn lib_tone(left: bool) -> u32 { if left { CRIMSON } else { TEAL } }
+fn lib_side(left: bool) -> f32 { if left { -1.0 } else { 1.0 } }
+
+/// Paired lancets and a single many-petalled window in the gable. The two
+/// little doors meet under the glass. All three openings go right through.
+fn Kit.lib_apex(mut k: Kit) {
+    let back = k.put(shift(0.0, 0.0, -10.92))
+    let crown: f32 = 12.58
+    let rim: f32 = 5.64
+    let rose_y: f32 = 7.53
+    let rose_r: f32 = 2.78
+    let holes: Vec<Vec<V2>> = [ring2(0.0, rose_y, rose_r, 56)]
+    for m in [-1.0f32, 1.0] { holes.push(opening(m * 4.22, 4.05, 0.56, 3.17, 2.1, 9)) }
+    k.look = STONE
+    k.plate([v2(-rim, 0.0), v2(rim, 0.0), v2(rim, 9.25), v2(0.0, crown), v2(-rim, 9.25)], holes, -0.73, 0.0)
+    k.rose(0.0, rose_y, rose_r, 12, JEWELS, 0.36)
+    k.look = CARVED
+    k.budded(0.0, 9.25, rim, crown - 9.25, -0.18, 0.21)
+    for m in [-1.0f32, 1.0] {
+        let x = 5.21 * m
+        k.look = CARVED
+        k.window(m * 4.22, 4.05, 0.56, 3.17, 2, GLASS_GOLD, 0.32)
+        k.buttress(x, 0.0, 0.0, 0.64, 0.92, 9.55, 3)
+        k.pinnacle(x, 9.45, 0.03, 0.70, 0.77, 1.95)
+        k.roll([v2(0.0, crown - 0.08), v2(m * rim, 9.17)], 0.03, 0.12, false)
+        k.look = GOLD
+        k.bar([v2(0.0, crown - 0.35), v2(m * rim, 8.90)], 0.04, 0.055, 0.09, false)
+        k.look = WOOD
+        let bay = k.put(shift(m * 3.31, 0.0, 0.0))
+        k.bookcase(-1.41, 1.41, 0.0, 3.4, 5, 0.57)
+        k.fern(m * 0.73, 3.59, 0.32, 0.78, if m < 0.0 { TEAL } else { OCHRE })
+        k.book_pile(-m * 0.62, 3.59, 0.35, 4, 1.15)
+        k.at = bay
+        k.sconce(m * 1.89, 2.9, 0.35, 2.2)
+    }
+    k.look = WOOD
+    k.prism(opening(0.0, 0.0, 1.05, 2.11, 1.9, 12), 0.01, 0.09)
+    k.portal(0.0, 1.06, 2.11, 2, 0.61)
+    let door = k.put(shift(0.0, 0.0, 0.17).then(scale(0.98, 0.60, 1.0)))
+    k.oak_leaf(-1.05, -0.015, 3.55, true)
+    k.oak_leaf(0.015, 1.05, 3.55, false)
+    k.at = door
+    k.look = GOLD
+    k.roll(ring2(0.0, 2.65, 0.38, 28), 0.16, 0.04, true)
+    k.foil(0.0, 2.65, 0.35, 4, 0.18, 0.045, 0.0)
+    k.ball(v3(0.0, 2.65, 0.21), v3(0.12, 0.12, 0.07), 10)
+    k.look = GILT
+    k.roll(ring2(0.0, rose_y, rose_r + 0.02, 56), -0.04, 0.07, true)
+    k.lamp(v3(0.0, rose_y, 0.6), 2.3, 1.05, 6.6, v3(1.0, 0.79, 0.38))
+    k.at = back
+}
+
+/// Each wing ends in a tall pool of coloured light. Behind the iron gallery
+/// rail are a ladder, a reading shelf and a different collection of books.
+fn Kit.lib_stacks(mut k: Kit, left: bool) {
+    let back = k.put(lib_wing(left))
+    let x0: f32 = -3.97
+    let span: f32 = 3.80
+    let stop = x0 + span * 3.0
+    let high: f32 = 8.05
+    let tower: f32 = 9.66
+    k.look = STONE
+    k.plate([v2(x0 - 0.35, 0.0), v2(12.0, 0.0), v2(12.0, high), v2(x0 - 0.35, high)],
+        [opening(tower, 1.08, 1.22, 3.96, 2.1, 9)], -0.65, 0.0)
+    k.window(tower, 1.08, 1.22, 3.96, 3, JEWELS, 0.31)
+    k.look = CARVED
+    k.box(x0, high, -0.73, 12.02, high + 0.19, 0.21)
+    k.cresting(x0 + 0.15, 11.88, high + 0.19, -0.32, 0.47)
+    for x in [7.72f32, 11.63] {
+        k.buttress(x, 0.0, 0.0, 0.58, 0.60, high, 3)
+        k.pinnacle(x, high + 0.17, -0.18, 0.62, 0.54, if x < 8.0 { 1.55 } else { 2.17 })
+    }
+    k.look = WOOD
+    k.box(x0, LIB_LOFT - 0.30, 0.0, stop, LIB_LOFT, 2.04)
+    k.look = GILT
+    k.box(x0, LIB_LOFT - 0.17, 2.04, stop, LIB_LOFT - 0.09, 2.08)
+    k.gallery_rail(x0 + 0.10, 4.71, LIB_LOFT, 1.99, 0.96)
+    k.gallery_rail(6.56, stop - 0.04, LIB_LOFT, 1.99, 0.96)
+    let end = k.put(shift(stop - 0.06, 0.0, 0.0).then(turn_y(-PI * 0.5)))
+    k.gallery_rail(0.05, 1.97, LIB_LOFT, 0.0, 0.96)
+    k.at = end
+    for i in 0..4 {
+        let x = x0 + f(i) * span
+        k.look = IRON
+        k.turned(x, 0.0, 1.90, [v2(0.15, 0.0), v2(0.15, 0.09), v2(0.10, 0.22), v2(0.07, 0.48), v2(0.09, 0.60), v2(0.058, 3.18)], 10)
+        k.look = GOLD
+        k.turned(x, 3.15, 1.90, [v2(0.07, 0.0), v2(0.10, 0.07), v2(0.11, 0.15), v2(0.25, 0.53), v2(0.25, 0.61)], 10)
+        if i == 3 { continue }
+        let c = x + span * 0.5
+        k.bookcase(x + 0.08, x + span - 0.09, 0.0, 3.47, 5, 0.57)
+        if !left && i == 1 {
+            k.look = WOOD
+            k.box(x, LIB_LOFT, 0.03, x + span, LIB_CASE + 0.19, 0.55)
+            for m in [-1.0f32, 1.0] {
+                k.look = GILT
+                k.roll([v2(c + 1.65 * m, LIB_LOFT), v2(c + 1.65 * m, LIB_CASE - 0.05)], 0.59, 0.06, false)
+                k.foil(c + 1.28 * m, LIB_CASE - 0.36, 0.27, 4, 0.60, 0.05, 0.0)
+            }
+            k.look = WOOD
+            k.box(x, LIB_CASE + 0.10, 0.0, x + span, LIB_CASE + 0.19, 0.72)
+        } else { k.bookcase(x + 0.08, x + span - 0.09, LIB_LOFT, LIB_CASE, 5, 0.54) }
+        k.look = IRON
+        for j in 0..2 {
+            k.bar([v2(c + p.x, 2.78 + f(j) * 0.19 + p.y * 0.33) for p in arch(1.80, 1.17, 9)], 1.84, 0.065, 0.12, false)
+        }
+        let light = k.put(shift(c, 3.73, 1.24))
+        k.lantern(1.00, 1.45)
+        k.at = light
+        if i == 1 {
+            if left { k.fern(c, LIB_CASE + 0.19, 0.31, 0.69, OCHRE) }
+            else { k.globe(c, LIB_CASE + 0.19, 0.22, 0.40, 0.86) }
+            k.book_pile(c - 0.98, LIB_CASE + 0.19, 0.31, 4, 1.18)
+        } else {
+            k.fern(c + 0.67, LIB_CASE + 0.19, 0.30, 0.86, lib_tone(left))
+            k.book_pile(c - 0.54, LIB_CASE + 0.19, 0.3, 3 + i, 1.12)
+        }
+    }
+    k.look = GOLD
+    k.rod(v3(x0 + 0.2, 3.20, 0.73), v3(stop - 0.2, 3.20, 0.73), 0.034, 7)
+    let ladder = k.put(shift(0.0, 0.0, 0.72))
+    if left { k.ladder(3.18, LIB_LOFT, 7.10, 0.91) }
+    else {
+        k.dye = WINE
+        k.ladder(2.11, 0.0, 3.16, 0.92)
+        k.ladder(-0.93, LIB_LOFT, 7.10, 0.82)
+        k.dye = 0
+    }
+    k.at = ladder
+    k.winding_stair(5.65, 3.59, 0.0, LIB_LOFT, 1.64, -0.33, PI * 1.5, 18)
+    k.banner(7.42, 7.87, 0.84, 0.95, 2.68, lib_tone(left))
+    let herbs: [u32; 4] = [DEEP_GREEN, EMERALD, SAGE, GREEN]
+    for x in [-2.75f32, -2.30, -0.12, 1.46, 3.88, 7.12] {
+        let shoot = k.put(shift(x, LIB_LOFT + 0.03, 2.11))
+        k.trailer(k.dice.span(0.78, 1.86), herbs, if left { WHITE } else { YELLOW }, 0.16)
+        k.at = shoot
+    }
+    if left {
+        k.wisteria_vine(3.63, -1.82, LIB_LOFT - 0.15, 2.10, 1.30)
+        let spill = k.put(shift(0.0, LIB_LOFT + 0.03, 0.0))
+        k.wisteria_vine(-3.60, 0.06, LIB_CASE - LIB_LOFT + 0.18, 0.63, 1.13)
+        k.at = spill
+    }
+    k.at = back
+}
+
+/// The library's return cart. Spines first on the bottom shelf, unsorted
+/// piles on the top one. The wheels turn around a pair of brass axles.
+fn Kit.lib_cart(mut k: Kit) {
+    let back = k.put(shift(-6.48, 0.0, -3.25).then(turn_y(-0.32)))
+    k.look = WOOD
+    for y in [0.36f32, 0.98] {
+        k.box(-0.97, y, -0.41, 0.97, y + 0.075, 0.41)
+        k.box(-0.97, y + 0.075, -0.41, 0.97, y + 0.19, -0.36)
+        k.look = GILT
+        k.box(-0.98, y, 0.40, 0.98, y + 0.043, 0.42)
+        k.look = WOOD
+    }
+    for m in [-1.0f32, 1.0] {
+        k.look = WOOD
+        k.box(m * 0.93 - 0.04, 0.40, -0.40, m * 0.93 + 0.04, 1.21, 0.40)
+        for a in [-1.0f32, 1.0] {
+            k.look = IRON
+            k.cart_wheel(0.67 * m, 0.245, 0.46 * a, 0.245, 8)
+            k.look = GOLD
+            k.ball(v3(0.67 * m, 0.245, 0.54 * a), v3(0.075, 0.075, 0.04), 8)
+        }
+        k.rod(v3(0.67 * m, 0.245, -0.51), v3(0.67 * m, 0.245, 0.51), 0.036, 7)
+        k.rod(v3(0.67 * m, 0.245, 0.0), v3(0.67 * m, 0.36, 0.0), 0.08, 7)
+        k.rod(v3(0.94, 1.12, m * 0.35), v3(1.24, 1.27, m * 0.35), 0.034, 7)
+    }
+    k.rod(v3(1.24, 1.27, -0.37), v3(1.24, 1.27, 0.37), 0.056, 9)
+    k.books(-0.88, 0.88, 0.435, 0.36, 0.53)
+    k.book_pile(-0.51, 1.055, 0.0, 6, 1.28)
+    k.book_pile(0.15, 1.055, 0.04, 3, 1.12)
+    k.flower_bucket(0.64, 1.055, -0.08, 0.95, WHITE, 31)
+    k.at = back
+}
+
+/// On the lectern. The lifted corner lags behind the gutter and the lower
+/// edge arrives first. The illuminations and the ruled lines follow the vellum.
+fn lib_book() -> Xf { shift(0.0, 2.50, -1.10).then(turn_x(0.46)) }
+
+fn lib_leaf(x: f32, z: f32, t: f32, above: f32) -> V3 {
+    let u = x / LIB_WIDTH
+    let a = PI * t - sin(PI * t) * (0.60 * (u - 0.30) - 0.075 * z)
+    let h = 0.36 + abs(cos(a)) * (0.41 * sin(PI * u) + 0.14 * u)
+    v3(x * cos(a), h + x * sin(a) + above, z)
+}
+
+/// A round miniature laid over the arch of the pages.
+fn Kit.lib_round(mut k: Kit, x: f32, z: f32, r: f32, t: f32, lift: f32, dye: u32) {
+    k.dye = dye
+    k.sheet(32, 6, { u, v =>
+        let rr = r * (0.006 + v * 0.994)
+        lib_leaf(x + cos(TAU * u) * rr, z + sin(TAU * u) * rr, t, lift)
+    })
+    k.dye = 0
+}
+
+fn Kit.lib_paint(mut k: Kit, t: f32, lift: f32) {
+    // In projection the bend keeps this side facing us past half a turn.
+    let moon = t < 0.624
+    let c = LIB_WIDTH * 0.5
+    let z: f32 = -0.46
+    let field: u32 = if moon { NAVY } else { CRIMSON }
+    k.look = GILT
+    k.lib_round(c, z, 1.10, t, lift + 0.016, AMBER)
+    k.look = BOOK
+    k.lib_round(c, z, 0.98, t, lift + 0.031, field)
+    k.look = STARLIT
+    k.lib_round(c, z, 0.49, t, lift + 0.046, if moon { IVORY } else { YELLOW })
+    if moon {
+        k.look = BOOK
+        k.lib_round(c + 0.21, z - 0.11, 0.44, t, lift + 0.06, field)
+    }
+    k.look = GILT
+    for i in 0..12 {
+        let a = f(i) * PI / 6.0 + 0.10
+        let radius: f32 = if moon { 0.70 } else { 0.57 }
+        let outer: f32 = if i % 2 == 0 { 0.90 } else { 0.78 }
+        let u = lib_leaf(c + 0.53 * cos(a), z + 0.53 * sin(a), t, lift + 0.067)
+        let v = lib_leaf(c + outer * cos(a), z + outer * sin(a), t, lift + 0.067)
+        let a1 = lib_leaf(c + radius * cos(a + 0.09), z + radius * sin(a + 0.09), t, lift + 0.067)
+        let a2 = lib_leaf(c + radius * cos(a - 0.09), z + radius * sin(a - 0.09), t, lift + 0.067)
+        k.flat([u, a1, v, a2])
+    }
+    // Four lines of broken script, a rubric and the two rules of the border.
+    for j in 0..5 {
+        let y = 0.91 + 0.21 * f(j)
+        let n: u64 = if j == 4 { 2 } else { 3 }
+        for i in 0..n {
+            let x = 0.53 + f(i) * 0.93
+            let end = x + 0.71 + 0.092 * sin(f(i * 5 + j))
+            k.mark([lib_leaf(mix(x, end, f(q) / 8.0), y + 0.025 * sin(f(3 * q + i + j)), t, lift + 0.016) for q in 0..9],
+                4.9, if j == 0 && i == 0 { 10 } else { 8 })
+        }
+    }
+    for x in [0.29f32, 3.43] {
+        k.mark([lib_leaf(x, -2.03, t, lift + 0.016), lib_leaf(x, 2.06, t, lift + 0.016)], 3.7, 10)
+        for y in [-2.04f32, 2.04] {
+            k.look = GILT
+            k.lib_round(x, y, 0.092, t, lift + 0.025, AMBER)
+        }
+    }
+    for y in [-2.04f32, 2.04] {
+        k.mark([lib_leaf(mix(0.30, 3.42, f(i) / 16.0), y, t, lift + 0.012) for i in 0..17], 3.7, 7)
+    }
+    for i in 0..2 {
+        let x = if i == 0 { 0.51 } else { 2.13 }
+        k.mark([lib_leaf(x + f(j) / 8.0, -1.78, t, lift + 0.018) for j in 0..9], 5.8, 10)
+    }
+}
+
+/// Fixed boards and page blocks. Only a single leaf is redrawn while it turns.
+fn Kit.lib_codex(mut k: Kit) {
+    let back = k.put(lib_book())
+    k.look = BOOK
+    k.dye = CRIMSON
+    k.box(-3.93, -0.07, -2.53, 3.93, 0.12, 2.53)
+    k.dye = 0
+    k.look = GILT
+    k.box(-3.92, -0.01, 2.53, 3.92, 0.045, 2.57)
+    for side in 0..2 {
+        let t = f(side)
+        let m = if side == 0 { 1.0 } else { -1.0 }
+        k.look = PAGE
+        k.sheet(26, 2, { u, v => lib_leaf(u * LIB_WIDTH, LIB_HALF * (1.0 - 2.0 * v), t, 0.0) })
+        for z in [-LIB_HALF, LIB_HALF] {
+            k.sheet(26, 2, { u, v =>
+                let p = lib_leaf(u * LIB_WIDTH, z, t, 0.0)
+                v3(p.x, mix(0.12, p.y, v), z)
+            })
+        }
+        k.box(m * LIB_WIDTH - 0.012, 0.11, -LIB_HALF, m * LIB_WIDTH + 0.012, 0.498, LIB_HALF)
+        for j in 1..5 {
+            let r = 0.2 * f(j)
+            let line: Vec<V3> = []
+            for i in 0..23 {
+                let p = lib_leaf(f(i) / 22.0 * LIB_WIDTH, LIB_HALF, t, 0.0)
+                line.push(v3(p.x, mix(0.12, p.y, r), LIB_HALF + 0.008))
+            }
+            k.faint_mark(line, 1.85, 7, 0.85)
+        }
+        k.lib_paint(t, 0.0)
+        k.look = GILT
+        for a in [-1.0f32, 1.0] {
+            k.ball(v3(3.82 * m, 0.065, 2.45 * a), v3(0.16, 0.13, 0.14), 9)
+        }
+        k.box(m * 3.52 - 0.14, -0.08, 2.39, m * 3.52 + 0.14, 0.15, 2.58)
+    }
+    k.look = GILT
+    k.rod(v3(0.0, 0.40, -2.45), v3(0.0, 0.40, 2.45), 0.044, 7)
+    k.look = LAMP_GLASS
+    k.ball(v3(0.0, 0.34, 2.53), v3(0.19, 0.18, 0.19), 11)
+    k.lamp(v3(0.0, 2.19, 0.13), 3.4, 0.94, 6.4, v3(1.0, 0.84, 0.52))
+    k.at = back
+}
+
+/// A turned reading stand with four scroll supports and a gilt compass foot.
+fn Kit.lib_pedestal(mut k: Kit) {
+    let back = k.put(shift(0.0, 0.0, -1.10))
+    k.carpet(0.0, 0.012, 0.0, 5.61)
+    k.look = CARVED
+    k.lathe([v2(3.81, 0.02), v2(3.81, 0.15), v2(3.47, 0.15), v2(3.47, 0.30), v2(3.15, 0.30), v2(3.15, 0.44), v2(0.0, 0.44)], 48)
+    k.look = WOOD
+    k.lathe([v2(1.40, 0.44), v2(1.40, 0.60), v2(1.02, 0.69), v2(0.73, 0.91), v2(0.43, 1.08), v2(0.33, 1.60), v2(0.72, 2.03), v2(0.80, 2.22)], 24)
+    k.look = GILT
+    for y in [0.55f32, 1.15, 1.55] {
+        let trim = k.put(shift(0.0, y, 0.0))
+        k.hoop(if y < 0.6 { 1.40 } else { 0.43 }, 0.08, 0.08)
+        k.at = trim
+    }
+    for side in [-1.0f32, 1.0] {
+        for z in [-1.0f32, 1.0] {
+            let a = v3(0.23 * side, 1.20, 0.21 * z)
+            let b = v3(0.91 * side, 1.43, 0.82 * z)
+            let c = v3(1.66 * side, 1.88 - 0.35 * z, 1.11 * z)
+            let e = v3(2.79 * side, 2.46 - 0.76 * z, 1.62 * z)
+            k.tube(curve([a,b,c,e], 6), [0.105], 8)
+            k.ball(e, v3(0.18, 0.18, 0.18), 12)
+        }
+    }
+    k.at = back
+}
+
+fn lib_desk(left: bool) -> Xf {
+    let m = lib_side(left)
+    shift(7.35 * m, 0.0, 4.65).then(turn_y(-0.38 * m))
+}
+
+fn lib_line(left: bool, t: f32) -> V3 {
+    let m = lib_side(left)
+    let a = lib_book().point(v3(0.0, 0.34, 2.53))
+    let b = lib_desk(left).point(v3(-2.18 * m, 1.08, -0.23))
+    a.lerp(b, t).add(v3(0.0, -0.46 * sin(PI * t), 0.49 * sin(PI * t)))
+}
+
+fn Kit.lib_station(mut k: Kit, left: bool) {
+    let m = lib_side(left)
+    let desk = k.put(lib_desk(left))
+    k.table(5.48, 1.88)
+    for i in 0..2 {
+        let chair = k.put(shift((-0.27 + f(i) * 1.57) * m, 0.0, -1.26))
+        k.chair(lib_tone(left))
+        k.at = chair
+    }
+    k.reading_lamp(m * 0.44, 0.92, 0.02, 1.60)
+    k.book_pile(m * 2.16, 0.92, -0.4, 6, 1.15)
+    k.book_pile(m * 2.19, 0.92, 0.36, 3, 1.23)
+    k.hourglass(m * 0.78, 0.92, 0.51, 0.81)
+    let page = k.put(shift(-m * 1.77, 0.925, 0.13))
+    k.open_book(2.08, 0.05, lib_tone(left))
+    k.at = page
+    k.look = GOLD
+    k.turned(-m * 2.18, 0.93, -0.23, [v2(0.16, 0.0), v2(0.12, 0.06), v2(0.11, 0.14), v2(0.13, 0.18)], 10)
+    k.look = PAGE
+    k.flat([v3(-0.63, 0.925, -0.84), v3(-0.61, 0.925, -0.14), v3(0.25, 0.925, -0.12), v3(0.29, 0.925, -0.86)])
+    let other = k.put(shift(m * 1.37, 0.93, 0.18).then(turn_y(0.31 * m)))
+    k.open_book(1.26, 0.12, NAVY)
+    k.at = other
+    k.at = desk
+    k.look = GILT
+    k.tube([lib_line(left, f(i) / 28.0) for i in 0..29], [0.046], 7)
+    for i in 1..10 {
+        let p = lib_line(left, f(i) / 10.0)
+        k.ball(p, v3(0.079, 0.079, 0.079), 7)
+    }
+}
+
+/// A tray of pictures to pass around at the foot of the room.
+fn Kit.lib_corner(mut k: Kit) {
+    k.carpet_small(0.0, 0.014, 10.47, 3.74)
+    for i in 0..2 {
+        let left = i == 0
+        let m = lib_side(left)
+        let seat = k.put(shift(m * 1.76, 0.0, 10.26).then(turn_y(-1.10 * m)))
+        k.armchair(lib_tone(left))
+        k.at = seat
+        k.standing_lamp(m * 2.82, 0.0, 9.50, 2.92, lib_tone(left), CREAM, 2.96)
+        k.book_pile(m * 2.68, 0.0, 11.02, 4 + 2 * i, 1.47)
+        k.fern(m * 3.82, 0.0, 10.18, 1.15, lib_tone(!left))
+        if left { k.fern(-6.51, 0.0, 8.79, 1.13, CRIMSON) }
+        else {
+            k.book_pile(6.44, 0.0, 8.93, 6, 1.31)
+            k.flower_bucket(6.99, 0.0, 8.35, 1.25, YELLOW, 71)
+        }
+        if left { k.orange_tree(-12.16, 1.53, 3.81, 1.24, CRIMSON) }
+        else {
+            k.urn(12.23, 0.0, 1.63, 1.78, WHITE)
+            k.flower_bucket(11.38, 0.0, 1.82, 1.12, CORAL, 44)
+        }
+        k.fern(m * 13.66, 0.0, 1.14, 1.02, OCHRE)
+        k.book_pile(m * 10.35, 0.0, 3.57, 7, 1.45)
+    }
+    k.round_table(0.0, 0.0, 10.83, 0.77, 0.70)
+    let story = k.put(shift(0.0, 0.716, 10.76).then(turn_y(0.27)))
+    k.open_book(1.25, 0.11, WINE)
+    k.at = story
+    k.sleeping_cat(-0.3, 0.0, 13.07, 1.52, 0.36)
+    let glass = k.put(lib_scope())
+    k.telescope(1.18)
+    k.at = glass
+    k.lib_cart()
+    k.fern(-1.32, 0.0, 14.12, 1.02, TEAL)
+    k.book_pile(1.25, 0.0, 13.83, 5, 1.35)
+}
+
+/// A feather flexes as its point slides along the ruled paper.
+fn Kit.lib_pen(mut k: Kit, left: bool, t: f32) {
+    let m = lib_side(left)
+    let a = TAU * t + (if left { 0.0 } else { PI * 0.79 })
+    let letter = sin(4.0 * a)
+    let x = -1.72 * m + 0.38 * sin(a) + 0.036 * cos(4.0 * a)
+    let y = 1.15 + 0.10 * max(0.0, cos(a)) + 0.035 * letter
+    let z = 0.23 + 0.096 * cos(4.0 * a) + 0.19 * sin(2.0 * a)
+    let back = k.put(lib_desk(left).then(shift(x, y, z)).then(turn_z(m * 0.38 + 0.13 * sin(a))).then(turn_x(-0.20 + 0.06 * letter)))
+    k.look = GILT
+    k.tube([v3(0.0, 0.0, 0.0), v3(0.0, 0.19, 0.0), v3(0.0, 0.86, 0.0), v3(-m * 0.14, 1.79, 0.0)], [0.010, 0.062, 0.044, 0.018], 8)
+    k.look = PLUME
+    k.dye = if left { CRIMSON } else { PETROL }
+    for q in [-1.0f32, 1.0] {
+        k.sheet(5, 28, { u, v =>
+            let notch = if abs(v - 0.4286 - 0.1071 * q) < 0.01 || abs(v - 0.7143 + 0.0714 * q) < 0.01 { 0.66 } else { 1.0 }
+            let width = sin(PI * v) * (0.35 + 0.055 * q) * notch
+            let bend = -m * 0.38 * v * v
+            v3(bend + q * u * width, 0.63 + 1.82 * v + 0.38 * u * (1.0 - v), 0.07 * u * u + 0.14 * v * v)
+        })
+    }
+    k.dye = 0
+    k.look = GOLD
+    k.tube([v3(-m * 0.38 * f(i*i) / 100.0, 0.63 + 0.182 * f(i), 0.018 + 0.14 * f(i*i) / 100.0) for i in 0..11], [0.022], 6)
+    k.at = back
+}
+
+fn Kit.lib_spark(mut k: Kit, left: bool, t: f32) {
+    let p = lib_line(left, t)
+    let r = 0.035 + 0.235 * sin(PI * t)
+    let near = v3(0.0, 0.545, 0.839)
+    let up = v3(0.0, 0.839, -0.545)
+    k.look = BOOK
+    k.dye = if left { RUBY } else { NAVY }
+    k.ball(p, v3(r, r, r), 10)
+    for i in 0..4 {
+        let a = PI * 0.5 * f(i) + lib_side(left) * TAU * t
+        let e = up.mul(sin(a)).add(v3(cos(a), 0.0, 0.0))
+        k.tube([p, p.go(e, r * 2.02)], [0.72 * r, 0.012], 5)
+    }
+    for i in 1..4 {
+        let u = t - 0.08 * f(i)
+        if u <= 0.0 { continue }
+        let r1 = (0.62 - 0.12 * f(i)) * r
+        k.ball(lib_line(left, u), v3(r1, r1, r1), 8)
+    }
+    k.dye = 0
+    k.look = LAMP_GLASS
+    k.ball(p.go(near, 0.79 * r), v3(0.61 * r, 0.61 * r, 0.61 * r), 9)
+}
+
+pub fn library() -> Room {
+    let k = Kit.new(239)
+    k.island(CREAM, 51, [])
+    k.look = TILES
+    k.ground(-12.0, -12.0, 12.0, 12.0, 0.0)
+    k.lib_stacks(true)
+    k.lib_stacks(false)
+    let clock = k.put(lib_timepiece())
+    k.star_clock(0.0, 0.0, LIB_TIME)
+    k.at = clock
+    let front = k.put(lib_axis())
+    k.lib_apex()
+    k.lib_pedestal()
+    k.lib_codex()
+    k.lib_station(true)
+    k.lib_station(false)
+    k.lib_corner()
+    k.at = front
+    let looks = all_looks()
+    looks[TILES.to_u64()] = Look { pair: DUSK, ink: 8, ..looks[TILES.to_u64()] }
+    let day = Daylight { lamps: k.lamps.clone(), skylight: v3(0.72, 0.78, 0.95) }
+    let moves: Vec<Moving> = [
+        Moving { name: "turning vellum", frames: 24, hold: 2, at: lib_point(0.0, 0.0, -0.80), ppm: 68.0 },
+        Moving { name: "red quill", frames: 24, hold: 2, at: lib_point(-5.50, 0.0, 4.1), ppm: 96.0 },
+        Moving { name: "blue quill", frames: 24, hold: 2, at: lib_point(5.50, 0.0, 4.1), ppm: 96.0 },
+        Moving { name: "first light", frames: 48, at: lib_point(-2.9, 0.0, 3.2), ppm: 88.0 },
+        Moving { name: "second light", frames: 48, at: lib_point(2.9, 0.0, 3.2), ppm: 88.0 },
+        Moving { name: "sidereal clock", frames: 32, hold: 4, at: lib_timepiece().point(v3(0.0, 0.0, 0.2)), ppm: 72.0 },
+    ]
+    Room { kit: k, looks, paints: dyes(), day, hand: Hand { pitch: 0.84, lines: 0.76, cross: 8 }, tint: Tint { lamp: 1.0 }, left: 18.6, right: 18.6, top: 18.6, bottom: 13.0, moves }
+}
+
+pub fn library_move(mut k: Kit, i: u64, t: f32) {
+    if i == 5 {
+        let clock = k.put(lib_timepiece())
+        k.star_hands(0.0, 0.0, LIB_TIME, t)
+        k.at = clock
+        return
+    }
+    let back = k.put(lib_axis())
+    if i == 0 {
+        let stand = k.put(lib_book())
+        let progress = sat((t - 0.07) / 0.77)
+        let q = mix(progress, step(0.0, 1.0, progress), 0.76)
+        if q < 0.002 || q > 0.998 {
+            k.look = GILT
+            k.ball(v3(0.0, 0.40, -2.43), v3(0.08, 0.08, 0.08), 8)
+        } else {
+            k.look = PAGE
+            k.sheet(24, 8, { u, v => lib_leaf(u * LIB_WIDTH, LIB_HALF * (1.0 - 2.0 * v), q, 0.044) })
+            k.lib_paint(q, 0.052)
+        }
+        k.at = stand
+    } else if i <= 2 { k.lib_pen(i == 1, t) }
+    else { k.lib_spark(i == 3, t) }
+    k.at = back
+}

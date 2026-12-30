@@ -1,0 +1,57 @@
+/// Draw the paper and movement separately. Adapted from the MIT Gothic World
+/// renderer by Kevin Ngo. This runs only on the artist's machine.
+namespace city.folio
+
+// A rotating hand never leaves a fixed shadow on the clock face. Other
+// stationary figures can cast a soft light footprint onto the paper.
+fn shadows(name: str, stage: city.Stage, start: u64) -> Vec<city.Tri> needs { std.tasks.Tasks } {
+    let k = city.Kit.new(3)
+    for i in 0..stage.actors.len() {
+        if name == "observatory" && (i == start || (i >= start + 6 && i <= start + 10)) { continue }
+        let a = stage.actors[i]
+        if !a.fixed { continue }
+        k.fine = a.ppm / 180.0
+        city.build_shot(stage, name, a.shots[0], mut k)
+    }
+    k.tris
+}
+
+fn sheet(name: str, out: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let .Some(room) = city.make(name) else { return }
+    let stage = city.crew(name, room)
+    let start = city.stage_of(name).actors.len()
+    room.ghosts = shadows(name, stage, start)
+    std.sys.Fs.write("$out/$name.start", std.bytes.of_str("$start"))?
+    let d = city.draw(room, 90.0)
+    let (px, w) = city.lone_sheet(d, 1.0, 0)
+    let pic = city.picture(px, w)
+    // Lift pigment off the original sheet. This lets islands share one
+    // continuous piece of paper, even where the frames overlap.
+    std.tasks.par_for_chunks_mut(mut pic.pixels, w * 16, { b, mut run =>
+        for i in 0..run.len() / 4 {
+            let p = b * w * 4 + i
+            let delta = px[p].sub(city.paper(city.f(p % w) + 0.5, city.f(p / w) + 0.5))
+            let mark = city.max(city.abs(delta.x), city.max(city.abs(delta.y), city.abs(delta.z)))
+            run[i * 4 + 3] = (255.0 * city.sat(mark * 32.0) + 0.5).to_u8()
+        }
+    })
+    std.sys.Fs.write("$out/$name.png", image.png_encode(pic)?)?
+    std.sys.Fs.write("$out/$name.lines", city.fold_lines(d))?
+    std.sys.Stdio.write_out("$name: $w by ${pic.h}, ${d.lines.strokes.len()} strokes\n")?
+}
+
+pub fn main() fails { std.sys.IoError, image.Error } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let args = std.os.args()
+        let name = args[0]
+        let out = args[1]
+        if args.len() == 2 || args[2] == "sheet" { sheet(name, out)? }
+        if args.len() == 2 || args[2] == "cast" {
+            let .Some(room) = city.make(name) else { return }
+            let stage = city.crew(name, room)
+            let cast = city.fold_cast(name, room, stage)
+            std.sys.Fs.write("$out/$name.cast", cast.bytes)?
+            std.sys.Stdio.write_out("$name: ${stage.actors.len()} tracks, ${cast.cels} cels, ${cast.beats} beats\n")?
+        }
+    }
+}

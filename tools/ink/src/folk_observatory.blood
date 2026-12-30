@@ -1,0 +1,51 @@
+/// The noon bell. The two clockmakers are calling from gallery to gallery
+/// as the day shift arrives with a new star chart.
+namespace city
+
+fn observatory_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(900)
+    let warden = s.dress(hatted(gentleman(6, CORAL, NAVY, MUSTARD), .Tricorn, NAVY, MUSTARD))
+    let watch = s.dress(lady(9, WINE, BLUSH))
+    s.stay(warden, meridian(-6.75, 4.54, -2.68).o, 1.78, doing(.Spy), 10, 4)
+    s.stay(watch, meridian(6.92, 4.54, -2.67).o, 0.15, doing(.Wave), 12, 2)
+    let reader = s.dress(scholar(7, DEEP_GREEN, SAND))
+    s.stay(reader, west_table().point(v3(0.0, 0.04, -0.78)), 1.175, Doing { act: .Write, high: 0.46, far: 0.75 }, 12, 3)
+    let first = s.dress(girl(3, CORAL, WHITE))
+    s.stay(first, meridian(-11.18, 0.04, 1.86).o, -1.36, doing(.Point), 10, 3)
+    let setter = s.dress(workman(10, CORAL, NAVY, MUSTARD))
+    s.stay(setter, west_shop().point(v3(-0.17, 0.0, -0.28)), 0.63, Doing { act: .Hammer, far: 0.80 }, 12, 2)
+    let master = s.dress(scholar(11, WINE, CREAM))
+    s.stay(master, meridian(7.40, 0.82, -1.24).o, 1.92, Doing { act: .Peer, far: 1.08 }, 10, 4)
+    let oiler = s.dress(workman(13, CORAL, UMBER, MUSTARD))
+    s.stay(oiler, meridian(-3.30, 0.82, -1.78).o, -1.88, doing(.Point), 12, 2)
+    let page = s.dress(boy(12, MUSTARD, NAVY))
+    s.stay(page, meridian(3.96, 0.82, -1.23).o, -0.10, holding(.Stand, .Books, CRIMSON), 10, 3)
+    let friend = s.dress(girl(14, LEMON, CORAL))
+    s.stay(friend, meridian(-8.52, 0.0, 4.50).o, 2.03, doing(.Clap), 10, 2)
+    let keeper = s.dress(scholar(17, WINE, SAND))
+    s.stay(keeper, meridian(-6.24, 0.0, 5.93).o, -1.43, doing(.Feed), 10, 3)
+    let globe = s.dress(lady(19, MUSTARD, CORAL))
+    s.stay(globe, meridian(8.95, 0.0, 4.44).o, 0.08, doing(.Fan), 10, 3)
+    let courier = s.dress(hatted(lady(16, TEAL, CREAM), .Bonnet, CREAM, CORAL))
+    s.stay(courier, meridian(4.66, 0.0, 2.82).o, -0.91, doing(.Chat), 10, 3)
+    let guide = s.dress(gentleman(18, WINE, CREAM, SAND))
+    s.stay(guide, meridian(3.19, 0.0, 2.05).o, 1.76, holding(.Stand, .Cane, UMBER), 10, 3)
+    let smith = s.dress(workman(31, MUSTARD, UMBER, CORAL))
+    s.stay(smith, v3(5.25, CLOCK_FLOOR, 11.15), 1.18, doing(.Folded), 8, 3)
+    let maker = s.dress(workman(33, CORAL, NAVY, 0))
+    s.stay(maker, v3(11.25, CLOCK_FLOOR, -7.80), -1.571, Doing { act: .Hammer, far: 0.80 }, 12, 2)
+
+    // A girl carries a little windmill around the rose. A cat follows her.
+    let wind = s.dress(girl(23, CORAL, CREAM))
+    let ring: Vec<Leg> = []
+    for i in 0..12 {
+        let a = f(i) * TAU / 12.0
+        let p = meridian(2.55 * sin(a), 0.0, 6.56 + 2.55 * cos(a)).o
+        ring.push(go_to(p.x, p.z))
+    }
+    s.tour(wind, 0.0, holding(.Dash, .Pinwheel, MUSTARD), ring)
+    s.chase(0, s.actors[s.actors.len() - 1].track.len() / 4, Doing { act: .Cat, dye: GRAPHITE })
+    // The island will most often be seen at an arm's length.
+    for i in 0..s.actors.len() { s.actors[i].ppm = if s.actors[i].fixed { 112.0 } else { 90.0 } }
+    s
+}

@@ -80,23 +80,32 @@ def place(base, relative, out, allowed):
 
 
 def illustration(name, caption, *, map_view=False, pins=''):
-    """Keep the opener independent of artwork. The noscript picture needs no loader."""
-    path = '/assets/art/' + name
-    choices = ', '.join(f'{path}-{size}.webp {size}w' for size in (640, 1024, 1536))
-    sizes = ('(max-width: 760px) 93vw, (min-width: 1690px) 1040px, 61vw' if map_view
-             else '(max-width: 760px) 92vw, (min-width: 1550px) 752px, 49vw')
-    # Browsers may ignore native lazy loading when scripts are disabled.
-    # Bound that case to the four smallest prints.
-    lazy = f'data-src="{path}-640.webp" data-srcset="{choices}" data-sizes="{sizes}"'
-    return f'''<figure class="plate {name}">
+    """Nothing from the folio loads until the reader leaves the introduction."""
+    sizes = {'library': 2844, 'observatory': 3132, 'garden': 2745}
+    order = ('observatory', 'library', 'garden') if map_view else (name,)
+    def tile(room):
+        path = '/assets/art/' + room
+        return f'''<span class="tile" data-room="{room}" data-height="{sizes[room]}"
+           data-src="{path}.js" data-full="{path}-cast.webp" data-cast="{path}-small.webp"
+           data-srcset="{path}-640.webp 640w, {path}-1280.webp 1280w, {path}-2976.webp 2976w">
+         <noscript><img src="{path}-still-640.webp" width="640" height="{round(sizes[room]*640/3348)}" alt="" loading="lazy"></noscript>
+       </span>'''
+    return f'''<figure class="plate {name}" data-view="{name}">
   <div class="painting">
-    <span class="miniature" {lazy}></span>
-    <noscript><img src="{path}-640.webp" width="640" height="427" loading="lazy" alt=""></noscript>
-    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="miniature" aria-hidden="true">{''.join(map(tile, order))}</span>
     {pins}
   </div>
-  <figcaption>{caption}</figcaption>
+  <figcaption>
+    <button type="button" class="stillness" aria-label="Pause animation" title="Pause animation" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="pause-icon" d="M5 3h3.5v14H5zm6.5 0H15v14h-3.5z"/><path class="play-icon" d="M5 2.5 17 10 5 17.5Z"/></svg>
+    </button>
+    <span>{caption}</span>
+    <button class="expand" type="button" aria-label="Explore {caption}" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.9"/><path d="m15 15 6 6M10 7v6M7 10h6"/></svg>Explore
+    </button>
+  </figcaption>
 </figure>'''
+
 
 
 def grouped(studies):
@@ -289,7 +298,7 @@ def render(root, out, *, review=None):
     static = root/'public'
     for name in site['files']:
         require(name.startswith('assets/') or name=='robots.txt', 'invalid site asset')
-        place(static, name, out, {'.css','.txt','.woff2','.svg','.webp'})
+        place(static, name, out, {'.css','.txt','.woff2','.svg','.webp','.js'})
     src = root / 'src'
     def read(filename):
         return (src / filename).read_text()
@@ -331,7 +340,7 @@ def render(root, out, *, review=None):
     scene = json.loads(read('score.json'))
     scene['figure']['map'] = read('plate.map.txt')
     scene['lattice'] = json.loads(read('lattice.json'))
-    scene['colors']['bg'] = '#fff5e2'
+    scene['colors']['bg'] = '#f6efdf'
     script = read('engine.js').replace('/*SCORE*/',json.dumps(scene,separators=(',',':'))).replace('/*ORBIT*/',read('orbit.js'))
     (out/'assets/galaxy.js').write_text(script+'\n'+read('atlas.js')+'\n'+read('interaction.js'))
     (out/'assets/style.css').write_text(read('style.css'))

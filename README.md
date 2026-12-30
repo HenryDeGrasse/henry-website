@@ -8,6 +8,8 @@ A static portfolio for ML research and software engineering. The hand study beco
 
 Use the [work map](https://henrydegrasse.xyz/#work) or the numbered links to reach the same sections. A direct link to a section, figure or game skips the opening. A repeat visit in the same tab starts at the map. The footer returns to the opening.
 
+Select a drawing or **Explore** to see the miniature up close. Click, pinch or use + and − to zoom. Drag or use the arrow keys to move. Press 0 to fit and Escape to go back. The pause button stops every room. **Draw again** replays the pen strokes. The numbers and text links still go directly to the work.
+
 - In the Library, check a saved transaction. The research index leads to HTML studies, individual figures and PDFs. A figure has its own anchor, a full-size original, and an optional zoom viewer. Use the arrows to pan, + and − to zoom, 0 to fit, and Escape to close.
 - In the Observatory, swap the order of two branching rules and compare the results.
 - In the Garden, [try one opening turn](https://henrydegrasse.xyz/play/#opening) or [play a full game](https://henrydegrasse.xyz/play/). The rule-based opponent runs in the browser. Change the camera, select a checker and destination, drag, or use the legal-move controls. An unfinished game can resume in the current tab.
@@ -51,6 +53,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install playwright==1.66.1
 .venv/bin/python -m playwright install chromium webkit
 .venv/bin/python tests/browser.py http://127.0.0.1:8787/
+.venv/bin/python tests/ink.py http://127.0.0.1:8787/
 .venv/bin/python tests/game/browser.py
 .venv/bin/python tests/game/opening.py
 .venv/bin/python tests/game/walkthrough.py
@@ -63,7 +66,7 @@ The site suite checks keyboard focus, timing, touch, scrolling, reduced motion, 
 - The [SupportOps Universe results](https://github.com/HenryDeGrasse/supportops-universe/blob/72fc5e76986dda8d4a4507191db80cd9e66c97fb/docs/results.md) and [credit example](https://github.com/HenryDeGrasse/supportops-universe/blob/72fc5e76986dda8d4a4507191db80cd9e66c97fb/docs/demo_walkthrough.md) support the original research note. To regenerate the note, install Poppler for `pdftoppm`. Use the command below for the tested Python packages. It verifies a pinned public input and writes the PDF and charts. Review the narrative and the follow-up example separately if the upstream measurement changes.
 - [Bend draft PR #1944](https://github.com/bendlang/bend/pull/1944) includes the compiler patch and timing protocol.
 - The artwork uses a [detail of Michelangelo’s The Creation of Adam](https://commons.wikimedia.org/wiki/File:Creation_of_Adam_%28Michelangelo%29_Detail.jpg). The glyph grids and adapted drawing engine come from [0xSero/ascii-art](https://github.com/0xSero/ascii-art/tree/6ef99526ebe0d9240fe674cf9a037e53c7a446c0). See the [MIT notice](src/engine-LICENSE.txt).
-- The four watercolor miniatures are original AI-assisted illustrations for Meridian Hill. The game draws its own perspective board and pieces on Canvas.
+- The Library, Observatory and Water Garden are built in Blood using Kevin Ngo’s [Gothic World](https://github.com/kevintngo/gothic-world) tools. See the [scene code and rendering notes](tools/ink/) and [MIT license](public/assets/art/gothic-world-LICENSE.txt). The game draws its own perspective board and pieces on Canvas.
 - Instrument Serif, Manrope and JetBrains Mono are bundled under their respective SIL Open Font Licenses. See [the font directory](public/assets/fonts).
 
 

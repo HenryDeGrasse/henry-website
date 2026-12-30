@@ -35,7 +35,11 @@ function setupScene(canvas) {
     window.field.maxY=h*.457/orbitScale/795;
   }
   function paint(t){
-    g.setTransform(1,0,0,1,0,0);g.fillStyle=SC.colors.bg;
+    const dusk=sstep(.98,2.2,t)*(1-sstep(.28,.9,window.field.morph));
+    window.field.night=dusk>.49;
+    g.setTransform(1,0,0,1,0,0);
+    g.fillStyle=dusk===0 ? SC.colors.bg :
+      'rgb('+Math.round(255-236*dusk)+','+Math.round(245-207*dusk)+','+Math.round(226-151*dusk)+')';
     g.fillRect(0,0,canvas.width,canvas.height);
     const open=sstep(.8,3.8,t);
     const sc=zoom+(orbitScale-zoom)*open;

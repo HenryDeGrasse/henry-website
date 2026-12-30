@@ -20,6 +20,7 @@ def check(condition, name):
     evidence['checks'].append(name)
 
 def open_page(width=1440,height=900,*,route='',touch=False,js=True,reduce=False,opening=False):
+    initial=True
     pg=browser.new_page(viewport={'width':width,'height':height},is_mobile=touch,has_touch=touch,
          device_scale_factor=2 if touch else 1, java_script_enabled=js,reduced_motion='reduce' if reduce else 'no-preference')
     pg.set_default_timeout(11000)
@@ -29,8 +30,8 @@ def open_page(width=1440,height=900,*,route='',touch=False,js=True,reduce=False,
         if r.url.startswith(('https:','http:')):
             if not r.url.startswith(base):
                 evidence['issues'].append(['external request',r.url])
-            if not route:
-                evidence['landing_requests'].add(urlsplit(r.url).path)
+            if not route and initial:
+                evidence['landing_requests' if js else 'fallback_requests'].add(urlsplit(r.url).path)
     pg.on('response',watch)
     pg.on('request',request)
     pg.on('pageerror',lambda err:evidence['issues'].append(['exception',str(err)]))
@@ -40,12 +41,27 @@ def open_page(width=1440,height=900,*,route='',touch=False,js=True,reduce=False,
         pg.add_init_script('''{const rolls=[0.9,0.04];const rnd=Math.random;Math.random=()=>rolls.length?rolls.shift():rnd()}''')
     pg.goto(urljoin(base,route),wait_until='load')
     pg.evaluate('document.fonts.ready')
+    if not route and js:
+        pg.wait_for_timeout(110)
+        initial=False
+    elif not route:
+        initial=False
     check(pg.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'no overflow {width}x{height} {route}')
     return pg
 
 def snap(pg,name,full=False):
     if args.no_screenshots:
         return
+    # An async decode may be one frame behind the decoded dimensions in WebKit.
+    if not name.startswith('fallback-') and name not in ('galaxy','assembling','upright','failed'):
+        pg.evaluate("""async () => {
+          const visible = [...document.images].filter(i => {
+            const r=i.getBoundingClientRect()
+            return r.bottom>0 && r.top<innerHeight && i.src
+          })
+          await Promise.all(visible.map(i=>i.decode()))
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+        }""")
     pg.screenshot(path=out/f'{engine}-{name}.png', full_page=full,scale='css')
 
 def wait_for(pg, condition, timeout=11):
@@ -53,7 +69,8 @@ def wait_for(pg, condition, timeout=11):
     end=time.monotonic()+timeout
     while not pg.evaluate(condition):
         if time.monotonic()>end:
-            raise AssertionError('timed out waiting for '+condition)
+            state=pg.evaluate('[location.hash,scrollY,document.activeElement.tagName,document.activeElement.id,document.activeElement.className,document.body.className]')
+            raise AssertionError(f'timed out waiting for {condition} in {state}')
         pg.wait_for_timeout(18)
 
 def finish(pg):
@@ -62,7 +79,7 @@ def finish(pg):
     check(pg.evaluate('document.activeElement.id==="work-title"'),'work heading focused')
 
 def home(pg):
-    pg.locator('.brand').click()
+    pg.locator('[data-home]').click()
     wait_for(pg,'scrollY===0')
     pg.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
 
@@ -90,18 +107,39 @@ def main():
     evidence['seconds_to_land']=sec
     check(2.65<=sec<4.1,'short Space lands in about 3 seconds')
     finish(pg)
-    for key in ['supportops','bend','backgammon']:
-        opener=pg.locator('[data-detail="'+key+'"]')
-        opener.click()
-        check(pg.locator('dialog[open] #'+key).is_visible(),key+' dialog')
-        pg.keyboard.press('Space')
-        check(not in_motion(pg),'Space ignored inside dialog')
-        if key=='supportops': snap(pg,'case')
-        pg.keyboard.press('Escape')
-        wait_for(pg,"document.activeElement.matches('.project')")
+    def paths(tab):
+        return tab.locator('.paths a')
+    check(paths(pg).count()==3,'three text paths available')
+    # On macOS WebKit follows the system's Option-Tab preference for links.
+    pg.keyboard.press('Alt+Tab' if engine=='webkit' else 'Tab')
+    check(pg.evaluate("document.activeElement.matches('.paths a:first-child')"),'keyboard skips duplicate map markers')
+    for key in ['research','engineering','garden']:
+        pg.locator(f'.path[href="#{key}"]').press('Enter')
+        wait_for(pg,f"location.hash==='#{key}'")
+        check(pg.locator('#'+key).evaluate("el=>el.getBoundingClientRect().top>=document.querySelector('header').offsetHeight-2"),key+' clears header')
+        wait_for(pg, f"document.querySelector('#{key} .painting img')?.naturalWidth>0")
+        if key=='research' and pg.locator('#supportops summary').count():
+            pg.locator('#supportops summary').press('Enter')
+            check(pg.locator('#supportops details[open] a').is_visible(),'inspect the refund record')
+            snap(pg,'case')
+            pg.locator('#supportops summary').press('Enter')
+        if key=='engineering':
+            pg.locator('[value="exact"]').check()
+            check(pg.locator('.outcome .changed').is_visible(),'reorder matching branches')
+            pg.locator('[value="original"]').check()
+            check(pg.locator('.outcome .original').is_visible(),'restore original branch priority')
+        if key=='garden':
+            check(pg.locator('#garden .actions a').count()==2,'exercise and full-game paths')
+        snap(pg,key+'-room')
+        pg.locator('.topbar a[href="#work"]').last.click()
+        finish(pg)
+    check(pg.evaluate("Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)"),'all miniature plates decoded')
     home(pg)
     pg.locator('.credit').click()
     pg.locator('dialog[open] #art-notes').wait_for()
+    pg.locator("dialog .byline a").first.focus()
+    pg.keyboard.press('Space')
+    check(not in_motion(pg),'Space ignored inside dialog')
     pg.locator('dialog button').click()
     wait_for(pg,"document.activeElement.matches('.credit')")
     pg.locator('#enter').focus()
@@ -129,7 +167,7 @@ def main():
     home(pg)
     pg.mouse.click(675,465)
     check(in_motion(pg),'pointer starts')
-    pg.locator('nav a[href="#work"]').click()
+    pg.locator('.topbar nav a[href="#work"]').click()
     finish(pg)
     home(pg)
     pg.mouse.move(580,450)
@@ -145,10 +183,10 @@ def main():
     wait_for(pg,"scrollY>100&&!document.body.classList.contains('flying')")
     check(pg.evaluate('scrollY<innerHeight'),'scroll cancels flight')
     for name in ('research','about'):
-        pg.locator(f'nav a[href="#{name}"]').click()
+        pg.locator(f'.topbar nav a[href="#{name}"]').click()
         pg.wait_for_timeout(310)
         box=pg.locator('#'+name+'-title').bounding_box()
-        check(box['y']>=60 and box['y']<250, name+' clears navigation')
+        check(box['y']>=60 and box['y']<pg.viewport_size['height']*.72, name+' clears navigation')
         snap(pg,name)
     pg.close()
     pg=current=open_page(390,844,touch=True)
@@ -160,10 +198,22 @@ def main():
     snap(pg,'upright')
     finish(pg)
     snap(pg,'phone-work')
-    pg.locator('[data-detail="supportops"]').tap()
-    pg.locator('dialog #supportops').wait_for()
+    pg.locator('.pin[href="#research"]').tap()
+    wait_for(pg,"location.hash==='#research'")
     snap(pg,'phone-case')
-    pg.locator('dialog button').tap()
+    pg.locator('.topbar .brand').tap()
+    finish(pg)
+    pg.locator('.path[href="#garden"]').tap()
+    pg.locator('#garden .actions a[href="/play/#opening"]').tap()
+    pg.locator('#steps button[value="8"]').wait_for()
+    for point in [8,5,6,5]:
+        pg.locator(f'#steps button[value="{point}"]').tap()
+    check(pg.locator('#status').inner_text()=='You made point 5!', 'solve one turn from the map')
+    snap(pg,'phone-solved')
+    pg.locator('header .home').tap()
+    pg.wait_for_url("**/#garden",wait_until="load")
+    wait_for(pg,"location.hash==='#garden'")
+    check(not in_motion(pg),'game returns directly to the garden')
     home(pg)
     pg.locator('#enter').tap()
     wait_for(pg,"document.body.classList.contains('flying')")
@@ -198,9 +248,19 @@ def main():
         snap(pg,'fallback-'+str(w))
         pg.locator('#enter').click()
         pg.wait_for_url('**/#work')
-        pg.locator('[data-detail="bend"]').click()
-        pg.wait_for_url('**/#bend')
-        check(pg.locator('#bend-heading').is_visible(),'plain note anchors without JS')
+        pg.locator('.path[href="#engineering"]').click()
+        pg.wait_for_url('**/#engineering')
+        check(pg.locator('#engineering-title').is_visible(),'plain section anchors without JS')
+        pg.locator('[value="exact"]').check()
+        check(pg.locator('.outcome .changed').is_visible(),'branch example without JS')
+        pg.locator('.path[href="#research"]').click()
+        pg.locator('#research .actions a').first.click()
+        pg.wait_for_url('**/research/*/')
+        check(pg.locator('.study .actions a').count()>0,'static reader and resources')
+        img=pg.locator('.study .zoom img').first
+        img.scroll_into_view_if_needed()
+        wait_for(pg,"document.querySelector('.study .zoom img').naturalWidth>0")
+        check(pg.locator('.study .zoom').first.get_attribute('href')==img.get_attribute('src'),'full figure without JS')
         pg.close()
     for w,h in [(320,568),(568,320),(667,375),(740,360),(360,800),(430,932),(674,820),(768,1024),(844,390),(1024,768),(1366,768),(1920,1080),(2560,1080)]:
         pg=current=open_page(w,h,touch=w<900)
@@ -210,14 +270,53 @@ def main():
            go.bottom<=hero.bottom,go.right<innerWidth,credit.top>go.bottom||credit.right<go.left]}""")
         check(all(checks),f'opener geometry {w}x{h} {checks}')
         pg.locator('nav a[href="#work"]').click()
+        wait_for(pg,"document.querySelector('.hill img')?.naturalWidth>0")
+        check(pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),'no map overflow')
+        if w in (320,375,390,430,768,844,1024,1366,1920):
+            check(pg.evaluate("document.querySelector('.paths').getBoundingClientRect().bottom<=innerHeight+1"),f'all paths in view {w}x{h}')
         if w in (320,768,1366):snap(pg,'work-'+str(w))
         pg.close()
     check(not any('/play/' in p or '/research/' in p or p.endswith(('.pdf','.png')) for p in evidence['landing_requests']), 'no lazy-route payloads on landing')
+    check(not any('/assets/art/' in p or 'reader.js' in p for p in evidence['landing_requests']), 'map waits for intent across viewports')
+    check(all(p.endswith('-640.webp') for p in evidence['fallback_requests'] if '/art/' in p), 'bounded illustrated no-JS fallback')
+    pg=current=open_page()
+    requests=pg.evaluate("performance.getEntriesByType('resource').map(e=>e.name)")
+    check(not any('/assets/art/' in p or 'reader.js' in p for p in requests), 'no plates or reader on fresh opening')
+    pg.locator('.topbar nav a[href="#work"]').click()
+    finish(pg)
+    wait_for(pg,"sessionStorage.getItem('visited-map')==='yes'")
+    pg.goto(base+'research/')
+    pg.goto(base)
+    wait_for(pg,"location.hash==='#work'")
+    check(pg.evaluate("scrollY>0"),'repeat visit lands on the map')
+    pg.goto(base+'#engineering')
+    check(pg.evaluate("location.hash==='#engineering'"),'return does not override a deep link')
+    pg.close()
     for w,h,touch in [(1440,900,False),(390,844,True)]:
         pg=current=open_page(w,h,touch=touch,route='research/supportops/')
         pg.evaluate("Promise.all(Array.from(document.images,i=>{i.loading='eager';return i.decode()}))")
         check(pg.evaluate('Array.from(document.images).every(i=>i.naturalWidth>0)'),'study images rendered')
         snap(pg,'study-'+str(w),True)
+        pg.locator('a[href="#figures"]').first.click()
+        pg.locator('a[href="#figure-2"]').first.click()
+        wait_for(pg,"location.hash==='#figure-2'")
+        inspect=pg.locator('#figure-2 button')
+        inspect.tap() if touch else inspect.press('Enter')
+        pg.locator('dialog.viewer[open]').wait_for()
+        pg.get_by_label('Zoom in',exact=True).click()
+        check(pg.evaluate("document.querySelector('.viewport').scrollWidth>document.querySelector('.viewport').clientWidth"),'zoom dense figure')
+        viewport=pg.locator('.viewport')
+        viewport.focus()
+        left=viewport.evaluate('node=>node.scrollLeft')
+        pg.keyboard.press('ArrowLeft')
+        check(viewport.evaluate('node=>node.scrollLeft')<left,'pan a chart with arrow keys')
+        snap(pg,'figure-'+str(w))
+        pg.keyboard.press('0')
+        check(pg.locator('.viewer [role=status]').inner_text()=='Entire figure','keyboard fit')
+        pg.keyboard.press('Escape')
+        check(pg.locator('.viewer[open]').count()==0,'close figure reader')
+        if not touch:
+            check(pg.evaluate("document.activeElement.matches('#figure-2 button')"),'viewer returns to original control')
         pg.close()
         pg=current=open_page(w,h,touch=touch,route='play/',opening=True,reduce=True)
         check(pg.locator('.point').count()==24,'all board points')
@@ -251,7 +350,7 @@ with sync_playwright() as pl:
     for engine in (('chromium','webkit') if args.engine=='both' else (args.engine,)):
         browser=getattr(pl,engine).launch()
         current=None
-        evidence=details[engine]={'version':browser.version,'checks':[],'issues':[],'landing_requests':set()}
+        evidence=details[engine]={'version':browser.version,'checks':[],'issues':[],'landing_requests':set(),'fallback_requests':set()}
         try:
             main()
             check(not evidence['issues'],str(evidence['issues']))
@@ -261,5 +360,6 @@ with sync_playwright() as pl:
         finally:
             browser.close()
             evidence['landing_requests']=sorted(evidence['landing_requests'])
+            evidence['fallback_requests']=sorted(evidence['fallback_requests'])
             (out/'results.json').write_text(json.dumps(details,indent=2)+'\n')
             print(engine,browser.version,len(evidence['checks']),evidence['issues'],flush=True)

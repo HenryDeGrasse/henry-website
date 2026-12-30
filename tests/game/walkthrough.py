@@ -2,7 +2,7 @@
 import argparse
 import json
 from playwright.sync_api import sync_playwright
-from browser import serve
+from browser import serve, observe
 
 # Favor each seat in one repeatable walkthrough. The game remains unmodified.
 STREAM = """
@@ -22,10 +22,15 @@ async () => {
   const get = id => document.getElementById(id);
   const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
   const stats = {moves:0, passes:0, entries:0, off:0, doubles:0, turns:0};
+  const initial = get('steps').parentElement.getBoundingClientRect().top;
   get('primary').click();
   for (let i=0; i<1200; i++) {
     if (document.documentElement.scrollWidth > innerWidth) throw Error('Horizontal overflow');
     const text = get('status').textContent;
+    const drift = get('steps').parentElement.getBoundingClientRect().top-initial;
+    if (Math.abs(drift)>1 || get('tools').getBoundingClientRect().bottom>innerHeight+1) {
+      throw Error('Shifted controls during '+text+' with '+get('dice').textContent+' by '+drift);
+    }
     if (['You win!', 'Computer wins'].includes(text)) {
       const seat = text === 'You win!' ? 'human' : 'computer';
       if (get(seat).querySelector('.off').textContent !== '15/15 off') throw Error('Invalid winner');
@@ -66,14 +71,11 @@ def main():
         for name in ('chromium','webkit'):
             with getattr(pw, name).launch() as browser:
                 for starts in (True,False):
-                    page = browser.new_page(viewport={'width':390, 'height':844},
+                    page = browser.new_page(viewport={'width':375, 'height':667},
                         has_touch=True, is_mobile=True, reduced_motion='reduce')
-                    issues = []
-                    page.on('console',lambda m:issues.append(m.text) if m.type=='error' else None)
-                    page.on('pageerror',lambda e:issues.append(str(e)))
-                    page.on('response',lambda r:issues.append(r.url) if r.status>=400 else None)
-                    page.on('requestfailed',lambda r:issues.append(r.url))
+                    issues = observe(page,url)
                     page.goto(url)
+                    page.evaluate('document.fonts.ready')
                     page.evaluate(STREAM,[starts,1])
                     stats = page.evaluate(PLAY)
                     assert stats['text'] == ('You win!' if starts else 'Computer wins'), stats

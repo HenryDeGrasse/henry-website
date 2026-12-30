@@ -65,6 +65,11 @@ def place(base, relative, out, allowed):
             require(head.startswith(b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR'), 'bad PNG')
             f.seek(-12, 2)
             require(f.read()[4:8] == b'IEND', 'incomplete PNG')
+        elif path.suffix == '.webp':
+            require(head[:4] == b'RIFF' and head[8:12] == b'WEBP'
+                    and head[12:16] in (b'VP8 ', b'VP8L', b'VP8X')
+                    and int.from_bytes(head[4:8], 'little') + 8 == path.stat().st_size,
+                    'invalid WebP illustration')
         elif path.suffix == '.woff2':
             require(head.startswith(b'wOF2'), 'bad font')
     target = out / relative
@@ -74,39 +79,204 @@ def place(base, relative, out, allowed):
     return head
 
 
-def entry(title, summary, href, action, kind=''):
-    category = f'<p class="eyebrow">{escape(kind)}</p>' if kind else ''
-    return (f'<a class="entry" href="{href}"><div>{category}<h3>{escape(title)}</h3></div>'
-            f'<p class="brief">{escape(summary)}</p><span class="row-action">{action}</span></a>')
+def illustration(name, caption, *, map_view=False, pins=''):
+    """Keep the opener independent of artwork. The noscript picture needs no loader."""
+    path = '/assets/art/' + name
+    choices = ', '.join(f'{path}-{size}.webp {size}w' for size in (640, 1024, 1536))
+    sizes = ('(max-width: 760px) 93vw, (min-width: 1690px) 1040px, 61vw' if map_view
+             else '(max-width: 760px) 92vw, (min-width: 1550px) 752px, 49vw')
+    # Browsers may ignore native lazy loading when scripts are disabled.
+    # Bound that case to the four smallest prints.
+    lazy = f'data-src="{path}-640.webp" data-srcset="{choices}" data-sizes="{sizes}"'
+    return f'''<figure class="plate {name}">
+  <div class="painting">
+    <span class="miniature" {lazy}></span>
+    <noscript><img src="{path}-640.webp" width="640" height="427" loading="lazy" alt=""></noscript>
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    {pins}
+  </div>
+  <figcaption>{caption}</figcaption>
+</figure>'''
 
 
-def paper(item, source, out, template):
-    slug = item['id']
-    require(SLUG.fullmatch(slug), 'bad study id')
-    base = 'research/' + slug + '/'
+def grouped(studies):
+    """Preserve first appearance of each collection. Never infer missing volumes."""
+    catalog = {}
+    ids = set()
+    anchors = set()
+    for item, source in studies:
+        slug = item['id']
+        require(SLUG.fullmatch(slug) and slug not in ids, 'duplicate or invalid study id')
+        ids.add(slug)
+        for key, limit in [('short_title', 45), ('teaser', 78), ('collection', 100)]:
+            if key in item:
+                value = item[key]
+                require(isinstance(value, str) and 0 < len(value) <= limit and value.strip() == value,
+                        f'invalid {key}')
+        name = item.get('collection')
+        seq = item.get('sequence')
+        require((not name and seq is None) or (name and type(seq) is int and seq > 0),
+                'a collection needs a positive sequence number')
+        if name not in catalog and name:
+            anchor = series_anchor(name)
+            require(anchor not in anchors, 'ambiguous collection link')
+            anchors.add(anchor)
+        catalog.setdefault(name, []).append((item, source))
+    for name, group in catalog.items():
+        if name:
+            require(len({p['sequence'] for p, _ in group}) == len(group), 'duplicate sequence number')
+            group.sort(key=lambda pair: pair[0]['sequence'])
+    return catalog
+
+
+def series_anchor(name):
+    return 'series-' + re.sub('[^a-z0-9]+', '-', name.lower()).strip('-')
+
+
+def study_link(p):
+    return '/research/' + p['id'] + '/'
+
+
+def study_row(item, *, on_home=False):
+    url = study_link(item)
+    pdf = ''
+    if item.get('pdf'):
+        pdf = (f'<a class="pdf" aria-label="PDF · {escape(item["title"])}" '
+               f'href="{url}{checked_name(item["pdf"])}">PDF {LINK_ICON}</a>')
+    fragment = ' id="supportops"' if on_home and item['id'] == 'supportops' else ''
+    return f'''<article class="study-row"{fragment}>
+  <a class="study-link" href="{url}">
+    <p class="eyebrow">{escape(item['kind'])}</p>
+    <h3>{escape(item['title'])} <span class="arrow" aria-hidden="true">→</span></h3>
+    <p>{escape(item.get('teaser', item['summary']))}</p>
+  </a>{pdf}
+</article>'''
+
+
+def example(item, *, on_home=False):
+    if 'example' not in item:
+        return ''
+    detail = item['example']
+    require(isinstance(detail, dict) and set(detail) == {'question', 'answer', 'figure'},
+            'expected a question, answer and figure')
+    for key, limit in (('question', 300), ('answer', 450)):
+        value = detail[key]
+        require(isinstance(value, str) and value.strip() and len(value) <= limit, 'invalid example')
+    n = detail['figure']
+    require(type(n) is int and 1 <= n <= len(item.get('figures', [])), 'missing example figure')
+    path = study_link(item) if on_home else ''
+    return f'''<div class="example">
+  <p>{escape(detail['question'])}</p>
+  <details class="ledger">
+    <summary>Reveal answer</summary>
+    <p>{escape(detail['answer'])}</p>
+    <a href="{path}#figure-{n}">See figure {n} →</a>
+  </details>
+</div>'''
+
+
+def paper(item, source, out, template, siblings, template_symbols):
+    base = study_link(item)[1:]
     require(not (out / base).exists(), 'duplicate study')
-    links, figures = [], []
+    links, figures, index = [], [], []
     if item.get('pdf'):
         filename = checked_name(item['pdf'])
         place(source, base + filename, out, {'.pdf'})
-        links.append(f'<a href="{filename}">Open PDF <span aria-hidden="true">↗</span></a>')
+        links.append(f'<a class="button" href="{filename}">Open PDF {LINK_ICON}</a>')
+    if item.get('figures'):
+        links.append('<a class="text-link" href="#figures">Figures <span aria-hidden="true">↓</span></a>')
     if item.get('source'):
-        links.append(f'<a href="{link(item["source"])}">Source on GitHub <span aria-hidden="true">↗</span></a>')
+        links.append(f'<a class="text-link" href="{link(item["source"])}">Source on GitHub {LINK_ICON}</a>')
     require(item.get('pdf') or item.get('figures'), 'a study needs a PDF or a figure')
     for i, fig in enumerate(item.get('figures', []), 1):
         name = checked_name(fig['file'])
         header = place(source, base + name, out, {'.png'})
-        w,h = struct.unpack('>II', header[16:24])
+        w, h = struct.unpack('>II', header[16:24])
         require(w*h <= 32000000 and min(w,h) > 0, 'invalid figure dimensions')
-        figures.append(f'<figure id="figure-{i}"><a href="{name}">'
-                       f'<img src="{name}" width="{w}" height="{h}" loading="lazy" decoding="async" alt="{escape(fig["alt"])}"></a>'
-                       f'<figcaption><span>Fig. {i:02}</span> {escape(fig["caption"])}</figcaption></figure>')
+        require(fig['alt'].strip() and fig['caption'].strip(), 'missing figure description')
+        alt, caption = escape(fig['alt']), escape(fig['caption'])
+        index.append(f'<a href="#figure-{i}" aria-label="Figure {i}">{i}</a>')
+        figures.append(f'''<figure id="figure-{i}" tabindex="-1">
+  <a class="zoom" href="{name}"><img src="{name}" width="{w}" height="{h}" loading="lazy" decoding="async" alt="{alt}"></a>
+  <figcaption><a class="permalink" href="#figure-{i}">Fig. {i:02}</a> {caption}</figcaption>
+  <div class="figure-tools"><a href="{name}" aria-label="Open figure {i} at full size">Full size {LINK_ICON}</a><a href="#figures">All figures ↑</a></div>
+</figure>''')
+    if figures:
+        figures.insert(0, '<div id="figures" class="figure-list"><h2>Figures</h2>'
+                       '<nav aria-label="Jump to figure">' + ''.join(index) + '</nav></div>')
+    collection, adjacent = '', ''
+    if item.get('collection'):
+        label = item['collection']
+        collection = f'<a class="series-link" href="/research/#{series_anchor(label)}">{escape(label)}</a>'
+    if item.get('collection') and len(siblings) > 1:
+        current = siblings.index(item)
+        adjacent = '<nav class="adjacent" aria-label="In this collection">'
+        for pos, title in ((current-1, '← Previous study'), (current+1, 'Next study →')):
+            if 0 <= pos < len(siblings):
+                paper = siblings[pos]
+                adjacent += (f'<a href="{study_link(paper)}"><span class="eyebrow">{title}</span>'
+                             f'{escape(paper.get("short_title", paper["title"]))}</a>')
+        adjacent += '</nav>'
     body = ''.join(f'<p>{escape(p)}</p>' for p in item['body'])
-    html = fill(template, dict(TITLE=escape(item['title']), KIND=escape(item['kind']),
-        SUMMARY=escape(item['summary']), LINKS=''.join(links), BODY=f'<div class="prose">{body}</div>',
-        FIGURES='\n'.join(figures)))
+    html = fill(template, dict(SYMBOLS=template_symbols, TITLE=escape(item['title']), KIND=escape(item['kind']),
+        SUMMARY=escape(item['summary']), LINKS=''.join(links), BODY=body,
+        FIGURES='\n'.join(figures), COLLECTION=collection, ADJACENT=adjacent,
+        EXAMPLE=example(item), VIEWER=('<script src="/assets/reader.js" defer></script>' if figures else '')))
     (out / base / 'index.html').write_text(html)
-    return entry(item['title'],item['summary'],'/'+base,'Read <span aria-hidden="true">→</span>',item['kind'])
+
+
+def library(catalog, read, out, common):
+    """Build the field guide, the reader and the homepage from the same visible set."""
+    all_items, groups = [], []
+    for name, members in catalog.items():
+        items = [p for p, _ in members]
+        all_items.extend(items)
+        for p, base in members:
+            paper(p, base, out, read('study.html'), items, common["SYMBOLS"])
+        label = escape(name) if name else 'Independent studies'
+        identifier = series_anchor(name) if name else 'studies'
+        rows = ''.join(study_row(p) for p in items)
+        groups.append(f'<section id="{identifier}"><h2>{label}</h2>{rows}</section>')
+    (out/'research/index.html').write_text(fill(read('research.html'), dict(
+        **common, STUDIES='\n'.join(groups))))
+    lead = all_items[0]
+    featured = lead['id'] == 'supportops'
+    url = study_link(lead)
+    short = escape(lead.get('short_title', lead['title']))
+    label = escape(lead.get('collection', lead['kind']))
+    links = f'<a class="button" href="{url}">Read the study <span aria-hidden="true">→</span></a>'
+    if lead.get('pdf'):
+        links += f'<a class="text-link" href="{url}{checked_name(lead["pdf"])}">PDF {LINK_ICON}</a>'
+    if lead.get('figures'):
+        links += f'<a class="text-link" href="{url}#figures">Figures ↓</a>'
+    topic = (read('supportops-note.html') if featured else
+             f'<p class="series-label">{label}</p><h2 id="research-title">{short}</h2>'
+             f'<p class="intro">{escape(lead["summary"])}</p>' + example(lead, on_home=True))
+    additional = ''
+    if len(all_items) > 1:
+        next_items = ''.join(study_row(p, on_home=True) for p in all_items[1:4])
+        more = ('<a class="text-link" href="/research/">All studies →</a>' if len(all_items) > 4 else '')
+        additional = f'<div class="related"><h3 class="minor">More research</h3>{next_items}{more}</div>'
+    if any(p.get('figures') for p in all_items):
+        (out/'assets/reader.js').write_text(read('reader.js'))
+    chapter = fill(read('library.html'), dict(TOPIC=topic, LINKS=links, MORE=additional,
+                   SCENE=illustration('library', 'The Library')))
+    return chapter, escape(lead.get('teaser', lead.get('short_title', 'Papers and figures')))
+
+
+def engineering(projects, pr, read, review):
+    rows = []
+    for p in projects:
+        if review is not None and not p.get('source'):
+            tag, close, action = '<div class="build">', '</div>', 'Local only'
+        else:
+            tag, close, action = f'<a class="build" href="{link(p["source"])}">', '</a>', 'GitHub ' + LINK_ICON
+        rows.append(f'{tag}<h3>{escape(p["title"])}</h3><p>{escape(p["summary"])}</p>'
+                    f'<span>{action}</span>{close}')
+    patch = (fill(read('bend-note.html'), dict(PULL_REQUEST=pr)) if pr else
+             '<h2 id="engineering-title">Software <em>projects</em></h2>')
+    return fill(read('observatory.html'), dict(PATCH=patch,
+                SCENE=illustration('observatory', 'The Observatory'), PROJECTS='\n'.join(rows)))
 
 
 def render(root, out, *, review=None):
@@ -119,7 +289,7 @@ def render(root, out, *, review=None):
     static = root/'public'
     for name in site['files']:
         require(name.startswith('assets/') or name=='robots.txt', 'invalid site asset')
-        place(static, name, out, {'.css','.txt','.woff2','.svg'})
+        place(static, name, out, {'.css','.txt','.woff2','.svg','.webp'})
     src = root / 'src'
     def read(filename):
         return (src / filename).read_text()
@@ -133,51 +303,42 @@ def render(root, out, *, review=None):
     if review is not None:
         studies = review['papers'] + studies
         projects = review['projects'] + projects
-    study_template = read('study.html')
-    notes = [paper(p, base, out, study_template) for p,base in studies]
-    landing = read('page.html')
-    if notes:
-        (out/'research/index.html').write_text(fill(read('research.html'),dict(STUDIES='\n'.join(notes))))
-    else:
-        landing = re.sub(r'<section id="research".*?</section>', '', landing, flags=re.S)
-        landing = landing.replace('<a href="#research" data-skip>Research</a>', '')
-    more = []
-    for p in projects:
-        if review is not None and not p.get('source'):
-            more.append(f'<div class="entry"><h3>{escape(p["title"])}</h3><p class="brief">{escape(p["summary"])}</p><span class="eyebrow">Local only</span></div>')
-        else:
-            more.append(entry(p['title'],p['summary'],link(p['source']),'GitHub ' + LINK_ICON))
-    if not more:
-        landing = re.sub(r'<section class="content list builds".*?</section>', '', landing, flags=re.S)
-    support = ('<a class="action" href="/research/supportops/">Read the study <span aria-hidden="true">→</span></a>'
-               if any(p['id']=='supportops' for p,_ in studies) else '')
+    catalog = grouped(studies)
+    compiler = visible(manifest['compiler'])
+    pr = manifest['compiler'].get('url','') if compiler else ''
+    if compiler:
+        require(re.fullmatch(r'https://github\.com/bendlang/bend/pull/[0-9]+', pr),'invalid PR')
+    common = dict(SYMBOLS=read('symbols.html'))
+    chapters, paths, pins = [], [], []
+    def destination(target, number, name, caption):
+        marker = f'<b aria-hidden="true">{number}</b>'
+        paths.append(f'<a class="path" href="#{target}">{marker}<span>{name}<small>{caption}</small></span>'
+                     '<svg class="arr" aria-hidden="true"><use href="#arrow"/></svg></a>')
+        pins.append(f'<a class="pin" href="#{target}" aria-label="{name}" tabindex="-1">{marker}</a>')
+    if catalog:
+        chapter, caption = library(catalog, read, out, common)
+        chapters.append(chapter)
+        destination('research', 'I', 'AI safety research', caption)
+    if compiler or projects:
+        chapters.append(engineering(projects, pr, read, review))
+        destination('engineering', 'II', 'Engineering',
+                    'Bend · Which branch runs first?' if compiler else 'Software projects')
+    if game:
+        chapters.append(fill(read('garden.html'), dict(SCENE=illustration('garden', 'The Garden'))))
+        destination('garden', 'III', 'Play Backgammon', 'Try one turn or play a full game')
+    if not chapters:
+        destination('about', '✦', 'About Henry', 'Experience and links')
     scene = json.loads(read('score.json'))
     scene['figure']['map'] = read('plate.map.txt')
     scene['lattice'] = json.loads(read('lattice.json'))
-    scene['colors']['bg'] = '#151515'
+    scene['colors']['bg'] = '#fff5e2'
     script = read('engine.js').replace('/*SCORE*/',json.dumps(scene,separators=(',',':'))).replace('/*ORBIT*/',read('orbit.js'))
-    (out/'assets/galaxy.js').write_text(script+'\n'+read('interaction.js'))
+    (out/'assets/galaxy.js').write_text(script+'\n'+read('atlas.js')+'\n'+read('interaction.js'))
     (out/'assets/style.css').write_text(read('style.css'))
-    compiler = visible(manifest['compiler'])
-    pr = manifest['compiler'].get('url','')
-    if compiler:
-        require(re.fullmatch(r'https://github\.com/bendlang/bend/pull/[0-9]+', pr),'invalid PR')
-    parts = {}
-    for name, enabled in [('game',game),('bend',compiler),('supportops',bool(support))]:
-        for kind in ('card','note'):
-            key = name.upper() + '_' + kind.upper()
-            parts[key] = fill(read(f'{name}-{kind}.html'), dict(
-                DICE=plates.dice(), ENVELOPE=plates.envelope(), CHIP=plates.chip(),
-                SUPPORT_LINK=support, PULL_REQUEST=pr)) if enabled else ''
-    if not (game or compiler or support):
-        landing = re.sub(r'<section class="content list builds".*?</section>', '', landing, flags=re.S)
-        fallback = '%%PROJECTS%%' if more else '<a class="action" href="#about">About Henry ↓</a>'
-        landing = re.sub(r'<div class="projects">.*?</div>', '<div>'+fallback+'</div>', landing, flags=re.S)
-    html = fill(landing, dict(FALLBACK=plates.fallback(scene), **parts,
-        STUDIES='\n'.join(notes), PROJECTS='\n'.join(more)))
-    if not game or not compiler or not support:
-        html = html.replace('Explore agent evaluations, compiler work and a playable backgammon board.',
-                            'Selected work in AI evaluation and systems engineering.')
+    html = fill(read('page.html'), dict(**common, FALLBACK=plates.fallback(scene),
+        CHAPTERS='\n'.join(chapters), PATHS='\n'.join(paths),
+        MAP=illustration('hill', 'Meridian Hill', map_view=True, pins='\n'.join(pins)),
+        RESEARCH_LINK='<a href="#research" data-skip>Research</a>' if catalog else ''))
     (out/'index.html').write_text(html)
     if review is not None:
         for page in out.rglob('*.html'):
@@ -199,6 +360,7 @@ def main():
             shutil.rmtree(out)
         fresh.rename(out)
     print('Built', out)
+
 
 if __name__=='__main__':
     main()

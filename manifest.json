@@ -15,7 +15,19 @@
       "assets/fonts/instrument-serif-latin-400-italic.woff2",
       "assets/fonts/instrument-serif-latin-400-normal.woff2",
       "assets/fonts/jetbrains-mono.woff2",
-      "assets/fonts/manrope.woff2"
+      "assets/fonts/manrope.woff2",
+      "assets/art/garden-1024.webp",
+      "assets/art/garden-1536.webp",
+      "assets/art/garden-640.webp",
+      "assets/art/hill-1024.webp",
+      "assets/art/hill-1536.webp",
+      "assets/art/hill-640.webp",
+      "assets/art/library-1024.webp",
+      "assets/art/library-1536.webp",
+      "assets/art/library-640.webp",
+      "assets/art/observatory-1024.webp",
+      "assets/art/observatory-1536.webp",
+      "assets/art/observatory-640.webp"
     ]
   },
   "compiler": {
@@ -28,7 +40,8 @@
       "index.html",
       "table.css",
       "rules.js",
-      "game.js"
+      "game.js",
+      "board.js"
     ]
   },
   "papers": [
@@ -55,7 +68,9 @@
           "alt": "In the third trial, both agents closed the ticket and confirmed the credit. Only the hybrid run created a $20 refund.",
           "caption": "In a separate follow-up, a missing reason caused the refund form to reject the browser agent’s request. Its final message still said the credit had gone through."
         }
-      ]
+      ],
+      "short_title": "SupportOps Universe",
+      "teaser": "Did the agent issue the $20 credit?"
     }
   ],
   "projects": [

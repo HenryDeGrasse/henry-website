@@ -42,6 +42,13 @@
       const r=dlg.getBoundingClientRect();
       if(e.target===dlg&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dlg.close();
     });
+    dlg.addEventListener('keydown',e=>{
+      // Confine page-size scrolling to the credits, even on a short screen.
+      if(e.code==='Space'&&!e.target.closest('button')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+        e.preventDefault();
+        dlg.scrollBy(0,dlg.clientHeight*(e.shiftKey?-.85:.85));
+      }
+    });
   }
 
   function header(){body.classList.toggle('below',scrollY>35)}
@@ -60,21 +67,23 @@
   const approach=1630,pause=240,resolve=1000;
 
   function destinations(){
-    // Read the two real font runs and their shared baseline. Text may have
+    // Measure both live font runs and their baselines. Text may have
     // different metrics on phones or after the browser changes text size.
     const rect=title.getBoundingClientRect(),box=work.getBoundingClientRect();
     const dim=canvas.getBoundingClientRect(),sc=scene.pixelScale();
-    const baseline=title.querySelector('.baseline').getBoundingClientRect().top;
     const c=document.createElement('canvas'),k=c.getContext('2d',{willReadFrequently:true});
     const oversample=2;
-    c.width=Math.ceil(rect.width*oversample);
+    c.width=Math.ceil((rect.width+28)*oversample);
     c.height=Math.ceil((rect.height+18)*oversample);
     k.scale(oversample,oversample);k.fillStyle='#fff';k.textBaseline='alphabetic';
     for(const run of title.querySelectorAll('span,em')) {
       const st=getComputedStyle(run);
+      const baseline=run.querySelector('.baseline').getBoundingClientRect().top;
+      const box=run.getBoundingClientRect();
+      k.fillStyle=run.tagName==='EM'?'#f00':'#00f';
       k.font=st.fontStyle+' '+st.fontWeight+' '+st.fontSize+' '+st.fontFamily;
       if('letterSpacing' in k)k.letterSpacing=st.letterSpacing;
-      k.fillText(run.textContent,run.getBoundingClientRect().left-rect.left,baseline-rect.top+8);
+      k.fillText(run.textContent,box.left-rect.left+14,baseline-rect.top+8);
     }
     const mask=k.getImageData(0,0,c.width,c.height).data,ink=[];
     for(let i=3;i<mask.length;i+=4)if(mask[i]>105)ink.push((i-3)/4);
@@ -84,17 +93,17 @@
     f.targets=Array.from({length:n},(_,i)=>{
       // A low-discrepancy sequence spreads neighbouring stars across the word.
       const h=(i*.6180339887498949+.2189)%1,idx=ink[Math.floor(ink.length*h)];
-      const x=(idx%c.width+.5)/oversample+rect.left-dim.width/2;
+      const x=(idx%c.width+.5)/oversample+rect.left-14-dim.width/2;
       const y=(Math.floor(idx/c.width)+.5)/oversample+rect.top-box.top-8-dim.height/2;
       const delay=.143*clamp(.5+x/(.6*dim.width))+.065*((i*.754877666)%1);
-      return {x:x/sc,y:y/sc,delay};
+      return {x:x/sc,y:y/sc,delay,warm:mask[idx*4]>128};
     });
   }
   function clear(){
     cancelAnimationFrame(raf); cancelAnimationFrame(hoverFrame);
     clearTimeout(holdTimer); clearTimeout(clearTimer);down.clear();
     active=landing=false;near=f.attract=point.x=point.y=f.x=f.y=f.spin=f.morph=0;
-    body.classList.remove('flying','landing');
+    body.classList.remove('flying','landing','night');
     scene.measure();scene.paint(0);
   }
   function navigateToWork(){
@@ -121,6 +130,7 @@
     if(!closing&&time>approach+pause&&!down.size)closing=ms;
     f.morph=closing?clamp((ms-closing)/resolve):0;
     scene.paint(t);
+    body.classList.toggle('night',f.night);
     if(f.morph===1){land();return}
     raf=requestAnimationFrame(run);
   }
@@ -129,6 +139,7 @@
     if(reduce.matches||(!active&&scrollY>8)){skip();return}
     if(key!=null)down.add(key);
     if(active)return;
+    $('#home').dispatchEvent(new Event('enter-atlas'));
     active=true;
     cancelAnimationFrame(hoverFrame);
     body.classList.add('flying');
@@ -190,9 +201,18 @@
     a.addEventListener('click',e=>{
       if(directInput(e))return;
       if(active)clear();
+      if(a.hasAttribute('data-home')){
+        e.preventDefault();
+        if(location.hash!=='#home')location.hash='home';
+        scrollTo({top:0,behavior:'instant'});
+        enter.focus({preventScroll:true});header();
+      }
       if(a.getAttribute('href')==='#work'){e.preventDefault();navigateToWork()}
     });
   }
+  addEventListener('wheel',e=>{
+    if(active&&!landing&&!e.ctrlKey&&e.deltaY>0)clear();
+  },{passive:true});
   addEventListener('scroll',()=>{
     if(scrollY>8){clearTimeout(holdTimer);if(active&&!landing)clear()}
   },{passive:true});

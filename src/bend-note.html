@@ -1,8 +1,24 @@
-<section class="note" id="bend" aria-labelledby="bend-heading">
-  <p class="eyebrow">02 &nbsp; / &nbsp; TypeScript · C · Draft PR</p>
-  <h2 id="bend-heading">Finding the <em>first match</em></h2>
-  <p>In Bend, several patterns can match the same number. Their order decides which branch wins. Moving an exact match ahead of an earlier, broader pattern can quietly change the answer.</p>
-  <p>My patch checks the earlier patterns before moving a case into a C switch. The remaining cases keep their original order. I prepared the change with Codex.</p>
-  <p>On one M5 Pro CPU thread, the standalone dispatch benchmark took <strong>12.342 ms</strong>, down from 48.112 ms in a separate confirmation run. The first timing runs were too noisy. The result only covers this benchmark.</p>
-  <a class="external" href="%%PULL_REQUEST%%">Inspect the patch and timing controls <svg class="arr" aria-hidden="true"><use href="#out"/></svg></a>
-</section>
+<div id="bend">
+  <p class="series-label">Bend compiler · Draft pull request</p>
+  <h2 id="engineering-title">Which branch <em>runs first?</em></h2>
+  <p class="intro">Bend takes the first matching branch. A compiler shortcut that checks exact values first can quietly change the answer.</p>
+  <fieldset class="experiment">
+    <legend>Try it with the number 7</legend>
+    <div class="choices">
+      <label><input type="radio" name="order" value="original" checked>Original order</label>
+      <label><input type="radio" name="order" value="exact">Exact match first</label>
+    </div>
+    <div class="outcome" aria-live="polite" aria-atomic="true">
+      <p class="original"><span>7 or more → A</span> <span>Exactly 7 → B</span><strong>Result A</strong></p>
+      <p class="changed"><span>Exactly 7 → B</span> <span>7 or more → A</span><strong>Result B</strong></p>
+    </div>
+  </fieldset>
+  <p>My patch checks for earlier matches before moving a case into a C switch. I prepared it with Codex.</p>
+  <div class="actions">
+    <a class="button" href="%%PULL_REQUEST%%">Read the patch <svg class="arr" aria-hidden="true"><use href="#out"/></svg></a>
+    <details class="timing">
+      <summary>Timing notes</summary>
+      <p>The standalone dispatch benchmark went from 48.112 ms to 12.342 ms on one M5 Pro CPU thread in a separate confirmation run. Early timings were noisy. This measures branch selection alone.</p>
+    </details>
+  </div>
+</div>

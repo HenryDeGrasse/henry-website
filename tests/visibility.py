@@ -1,5 +1,5 @@
 """Exercise allowlisting, invalid sources, visibility revocation and atomic input checks."""
-import itertools,json,shutil,sys,unittest
+import copy,itertools,json,shutil,sys,unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 root=Path(__file__).resolve().parents[1]
@@ -65,6 +65,73 @@ class Policy(unittest.TestCase):
     def test_bad_image(self):
         (self.path/'public/research/supportops/episodes.png').write_text('incomplete')
         with self.assertRaises(ValueError):self.publish()
+
+    def test_extra_output(self):
+        self.publish()
+        (self.site/'research/supportops/extra.pdf').write_bytes(b'unlisted')
+        with self.assertRaisesRegex(ValueError,'file allowlist'):verify(self.site,self.manifest)
+
+    def test_bad_illustration(self):
+        target=self.path/'public/assets/art/hill-1536.webp'
+        target.write_bytes(target.read_bytes()[:-4])
+        with self.assertRaisesRegex(ValueError,'WebP'):self.publish()
+
+    def test_bad_candidate_in_srcset(self):
+        self.publish()
+        path=self.site/'index.html'
+        path.write_text(path.read_text().replace('hill-1024.webp 1024w','absent.webp 1024w'))
+        with self.assertRaisesRegex(ValueError,'broken link'):verify(self.site,self.manifest)
+
+    def sample(self, key, number):
+        # Use only the existing published study and its assets as a fixture.
+        item=copy.deepcopy(next(p for p in self.manifest['papers'] if p['id']=='supportops'))
+        item.update(id=key, collection='Field guides', sequence=number, title=key.title(),
+                    short_title=key.title(), teaser=key.title()+' question',
+                    example={'question':'A < B?', 'answer':'Check & compare.', 'figure':2})
+        folder=self.path/'public/research'
+        shutil.copytree(folder/'supportops',folder/key)
+        return item
+
+    def test_partial_then_whole_collection(self):
+        first=self.sample('measure',1)
+        second=self.sample('test',2)
+        third=self.sample('repeat',3)
+        second.update(visibility='private',title='Hidden title',teaser='Hidden example')
+        self.manifest['papers'][0:0]=[third,second,first]
+        self.publish()
+        home=(self.site/'index.html').read_text()
+        self.assertIn('Measure question', home)
+        self.assertIn('A &lt; B?',home)
+        self.assertIn('Check &amp; compare.',home)
+        self.assertIn('href="/research/measure/#figure-2"',home)
+        self.assertNotIn('Hidden',home)
+        index=(self.site/'research/index.html').read_text()
+        self.assertLess(index.index('Measure question'),index.index('Repeat question'))
+        self.assertNotIn('Hidden',index)
+        self.assertFalse((self.site/'research/test').exists())
+        one=self.site/'research/measure/index.html'
+        self.assertIn('/research/repeat/',one.read_text())
+        self.assertNotIn('/research/test/',one.read_text())
+        second['visibility']='public'
+        self.publish()
+        self.assertIn('/research/test/',one.read_text())
+        self.assertNotIn('/research/repeat/',one.read_text())
+        first['visibility']='private'
+        self.publish()
+        self.assertFalse(one.exists())
+        self.assertNotIn('Measure question',(self.site/'index.html').read_text())
+
+    def test_bad_edition_metadata(self):
+        item=self.sample('example',1)
+        self.manifest['papers'].append(item)
+        for changes in [dict(sequence=True),dict(sequence=0),dict(short_title='x'*46),
+                        dict(teaser='x'*79),dict(example=dict(question='Why?',answer='A',figure=99))]:
+            with self.subTest(changes=changes):
+                self.manifest['papers'][-1]={**item,**changes}
+                with self.assertRaises(ValueError):self.publish()
+        self.manifest['papers'][-1]=item
+        self.manifest['papers'].append(self.sample('collision',1))
+        with self.assertRaisesRegex(ValueError,'sequence'):self.publish()
 
 
 if __name__=='__main__':unittest.main()

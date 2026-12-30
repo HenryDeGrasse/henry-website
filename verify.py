@@ -21,6 +21,12 @@ class Links(HTMLParser):
         require(tag not in ('base','iframe','object','embed'), 'embedded content')
         if tag=='script':
             require(attr.get('src'), 'only external local scripts are supported')
+        for key in ('srcset', 'data-srcset'):
+            if key in attr:
+                for option in attr[key].split(','):
+                    pieces=option.strip().split()
+                    require(len(pieces)==2 and re.fullmatch(r'[1-9][0-9]*w',pieces[1]), 'bad image candidate')
+                    self.refs.append((tag,pieces[0]))
         for key in ('href','src','poster','action','data-src'):
             if key in attr:
                 self.refs.append((tag,attr[key]))
@@ -31,6 +37,25 @@ def sha(file):
         for block in iter(lambda:f.read(131072),b''):
             h.update(block)
     return h.hexdigest()
+
+def approved_files(manifest):
+    """Independently enumerate every byte eligible for this release."""
+    site=manifest['site']
+    require(visible(site), 'site not released')
+    paths=set(site['files']) | {'index.html','assets/style.css','assets/galaxy.js'}
+    if visible(manifest['game']):
+        paths.update('play/'+name for name in manifest['game']['files'])
+    for item in manifest['papers']:
+        if not visible(item):
+            continue
+        base='research/'+item['id']+'/'
+        paths.update({'research/index.html',base+'index.html'})
+        if item.get('pdf'):
+            paths.add(base+item['pdf'])
+        if item.get('figures'):
+            paths.add('assets/reader.js')
+            paths.update(base+f['file'] for f in item['figures'])
+    return paths
 
 def verify(root, manifest):
     index=(root/'index.html').read_text()
@@ -65,6 +90,7 @@ def verify(root, manifest):
             links.extend((name,'css',s.strip(chr(39)+chr(34))) for s in re.findall(r'url\(([^)]+)\)', source))
         if path.suffix=='.js':
             links.extend((name,'js',s) for s in re.findall(r"""\bfrom\s+['"]([.]/[^'"]+)['"]""",source))
+    require(set(files)==approved_files(manifest),'release differs from file allowlist')
     for name,tag,ref in links:
         if ref.startswith('data:image/') and tag in ('link','img','css'): continue
         parsed=urlsplit(ref)

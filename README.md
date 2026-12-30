@@ -1,8 +1,16 @@
-# Henry deGrasse · Press Space
+# Henry deGrasse · Meridian Hill
 
 A static portfolio for ML research and software engineering. The hand study becomes a galaxy and settles into the heading. Hold Space to keep it spinning, or use a tap, the Work link, a swipe or Escape. Reduced motion goes straight to the work. Without JavaScript the page keeps the illustration, project notes, research and links.
 
 [Website](https://henrydegrasse.xyz/) · [Research](https://henrydegrasse.xyz/research/) · [Play Backgammon](https://henrydegrasse.xyz/play/)
+
+## Explore Meridian Hill
+
+Use the [work map](https://henrydegrasse.xyz/#work) or the numbered links to reach the same sections. A direct link to a section, figure or game skips the opening. A repeat visit in the same tab starts at the map. The footer returns to the opening.
+
+- In the Library, check a saved transaction. The research index leads to HTML studies, individual figures and PDFs. A figure has its own anchor, a full-size original, and an optional zoom viewer. Use the arrows to pan, + and − to zoom, 0 to fit, and Escape to close.
+- In the Observatory, swap the order of two branching rules and compare the results.
+- In the Garden, [try one opening turn](https://henrydegrasse.xyz/play/#opening) or [play a full game](https://henrydegrasse.xyz/play/). The rule-based opponent runs in the browser. Change the camera, select a checker and destination, drag, or use the legal-move controls. An unfinished game can resume in the current tab.
 
 ## Run locally
 
@@ -26,6 +34,14 @@ This branch, `portfolio`, is the release source. Changes to the original website
 
 The manifest controls serving, never access to GitHub itself. Removing a file from the manifest cannot make a public commit private. Never upload working drafts, credentials, user records or raw traces. Put holdbacks elsewhere.
 
+## Add a study
+
+Keep one stable lower-case ID per study. Use the existing entry in `manifest.json` as the schema for `kind`, `title`, `summary`, `body`, optional GitHub `source`, a PDF filename and figures. Give each PNG descriptive alt text and a caption. A study needs at least one PDF or figure. Every file has to be present in that study’s folder. The server exposes only entries explicitly marked public.
+
+The first visible group leads the homepage. Optional `collection` and positive integer `sequence` fields place related studies together in reading order. Only visible items contribute to navigation and previous/next links. Use `short_title` (up to 45 characters) and `teaser` (up to 78) for the homepage. An optional `example` object takes `question`, `answer` and a one-based `figure` number. The answer can be expanded before following the evidence link. Figure links use `/research/<id>/#figure-1` and so on. Keep figure order stable across revisions.
+
+The hero does not request the map, room illustrations, charts, paper files, game or reader code on first load. The no-script layout uses the smallest prints. Keep only local scripts and images. There are no third-party fonts or runtime packages.
+
 ## Verify
 
 ```sh
@@ -36,6 +52,7 @@ python3 -m venv .venv
 .venv/bin/python -m playwright install chromium webkit
 .venv/bin/python tests/browser.py http://127.0.0.1:8787/
 .venv/bin/python tests/game/browser.py
+.venv/bin/python tests/game/opening.py
 .venv/bin/python tests/game/walkthrough.py
 ```
 
@@ -46,6 +63,7 @@ The site suite checks keyboard focus, timing, touch, scrolling, reduced motion, 
 - The [SupportOps Universe results](https://github.com/HenryDeGrasse/supportops-universe/blob/72fc5e76986dda8d4a4507191db80cd9e66c97fb/docs/results.md) and [credit example](https://github.com/HenryDeGrasse/supportops-universe/blob/72fc5e76986dda8d4a4507191db80cd9e66c97fb/docs/demo_walkthrough.md) support the original research note. To regenerate the note, install Poppler for `pdftoppm`. Use the command below for the tested Python packages. It verifies a pinned public input and writes the PDF and charts. Review the narrative and the follow-up example separately if the upstream measurement changes.
 - [Bend draft PR #1944](https://github.com/bendlang/bend/pull/1944) includes the compiler patch and timing protocol.
 - The artwork uses a [detail of Michelangelo’s The Creation of Adam](https://commons.wikimedia.org/wiki/File:Creation_of_Adam_%28Michelangelo%29_Detail.jpg). The glyph grids and adapted drawing engine come from [0xSero/ascii-art](https://github.com/0xSero/ascii-art/tree/6ef99526ebe0d9240fe674cf9a037e53c7a446c0). See the [MIT notice](src/engine-LICENSE.txt).
+- The four watercolor miniatures are original AI-assisted illustrations for Meridian Hill. The game draws its own perspective board and pieces on Canvas.
 - Instrument Serif, Manrope and JetBrains Mono are bundled under their respective SIL Open Font Licenses. See [the font directory](public/assets/fonts).
 
 

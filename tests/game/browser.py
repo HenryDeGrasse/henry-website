@@ -31,13 +31,7 @@ def serve(url):
         try: yield f'http://127.0.0.1:{server.server_port}/play/'
         finally: server.shutdown();thread.join()
 
-def visit(browser, engine, size, url, out, *, active=True, capture=False):
-    width,height=size
-    handheld=width <= 880
-    ctx=browser.new_context(viewport={'width':width,'height':height},has_touch=handheld,
-        is_mobile=handheld, reduced_motion='reduce' if handheld else 'no-preference', java_script_enabled=active)
-    ctx.add_init_script(SEED)
-    page=ctx.new_page()
+def observe(page,url):
     issues=[]
     page.on('pageerror', lambda e: issues.append(f'page error {e}'))
     page.on('console',lambda m: issues.append(f'console {m.text}') if m.type=='error' else None)
@@ -45,6 +39,16 @@ def visit(browser, engine, size, url, out, *, active=True, capture=False):
     page.on('response',lambda r: issues.append(f'{r.status} {r.url}') if r.status>=400 else None)
     page.on('request', lambda r: issues.append(f'external request {r.url}') if urlsplit(r.url).netloc != urlsplit(url).netloc else None)
     page.set_default_timeout(7000)
+    return issues
+
+def visit(browser, engine, size, url, out, *, active=True, capture=False):
+    width,height=size
+    handheld=width <= 880
+    ctx=browser.new_context(viewport={'width':width,'height':height},has_touch=handheld,
+        is_mobile=handheld, reduced_motion='reduce' if handheld else 'no-preference', java_script_enabled=active)
+    ctx.add_init_script(SEED)
+    page=ctx.new_page()
+    issues=observe(page,url)
     page.goto(url,wait_until='load')
     page.evaluate("document.fonts.ready")
     def snap(label):
@@ -60,10 +64,11 @@ def visit(browser, engine, size, url, out, *, active=True, capture=False):
         assert page.evaluate('new Set(Array.from(document.querySelectorAll("[id]"), e => e.id)).size === document.querySelectorAll("[id]").length')
         expect(page.locator('#status')).to_have_text('Opening roll')
         expect(page.locator('.point')).to_have_count(24)
-        expect(page.locator('#board .disc')).to_have_count(30)
+        expect(page.locator('#drawing')).to_be_visible()
+        expect(page.locator('[data-point="24"]')).to_have_attribute('aria-label', 'Point 24, 2 ivory')
         expect(page.locator('#human .pips')).to_have_text('167 pips')
         expect(page.locator('#computer .pips')).to_have_text('167 pips')
-        expect(page.locator('.home')).to_have_attribute('href','/#work')
+        expect(page.locator('header .home')).to_have_attribute('href','/#garden')
         assert page.evaluate("document.getElementById('primary').getBoundingClientRect().bottom <= innerHeight + 1"), size
         snap('start')
         page.locator('#help').click()
@@ -129,7 +134,7 @@ def main():
     with serve(args.url) as url, sync_playwright() as pw:
         for engine in (['chromium','webkit'] if args.engine=='both' else [args.engine]):
             with getattr(pw,engine).launch() as browser:
-                for size in [(1440,900),(1024,720),(844,390),(390,844),(320,568)]:
+                for size in [(1440,900),(1024,720),(844,390),(568,320),(390,844),(375,667),(320,568)]:
                     visit(browser,engine,size,url,args.out,capture=args.capture_only)
                 visit(browser,engine,(390,844),url,args.out,active=False)
 

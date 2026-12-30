@@ -1,7 +1,7 @@
 // Custom layer for the ascii-art scene engine. Each element has a home cell
 // and a permanent place in one of the galaxy's two arms.
 make.keystroke = function(o) {
-  const midX=W/2, midY=H/2, ivory='#f5f3e9',red='#fa2545';
+  const midX=W/2, midY=H/2, ink='#163454',paper='#fff8da',rust='#a14329',gold='#ffbd48';
   const {sin,cos,sqrt,pow,abs,min,max,hypot,log,atan2}=Math, pi=Math.PI;
   const clamp=v=>max(0,min(1,v));
   const bell=()=> (rnd()+rnd()+rnd()+rnd()-2)*1.73;
@@ -66,19 +66,23 @@ make.keystroke = function(o) {
     const a=rnd()*TAU,r=pow(rnd(),.65)*1180;
     sky.push({x:r*cos(a),y:r*sin(a)*.69,a,sz:.65+rnd()**4*1.5,ph:rnd()*TAU,base:rnd()**3});
   }
-  const glyphAtlas = document.createElement('canvas');
   const dict=[...new Set(marks.map(m=>m.ch).filter(Boolean))], cell=Math.ceil(o.cw*2.25);
   const ratio=Math.ceil(dpr*2), stride=cell*ratio;
-  glyphAtlas.width=stride*dict.length;glyphAtlas.height=stride;
-  const pen=glyphAtlas.getContext('2d');pen.scale(ratio,ratio);
-  pen.font=font;pen.textAlign='center';pen.fillStyle=ivory;
-  dict.forEach((ch,i)=>pen.fillText(ch,(i+.5)*cell,cell/2+o.cw*.575));
+  function letters(hue) {
+    const atlas=document.createElement('canvas');
+    atlas.width=stride*dict.length;atlas.height=stride;
+    const pen=atlas.getContext('2d');pen.scale(ratio,ratio);
+    pen.font=font;pen.textAlign='center';pen.fillStyle=hue;
+    dict.forEach((ch,i)=>pen.fillText(ch,(i+.5)*cell,cell/2+o.cw*.575));
+    return atlas;
+  }
+  const dayType=letters(ink),nightType=letters(paper);
   for(const m of marks) m.slot=dict.indexOf(m.ch)*stride;
   function glyph(m,x,y,size,a){
     if(a<.018||size<.05)return;
     g.globalAlpha=min(1,a);
     const w=cell*size;
-    g.drawImage(glyphAtlas,m.slot,0,stride,stride,x-w*.5,y-w*.5,w,w);
+    g.drawImage(field.night?nightType:dayType,m.slot,0,stride,stride,x-w*.5,y-w*.5,w,w);
   }
   function spot(x,y,r,brightness,hue){
     if(brightness<.012||r<.18)return;
@@ -94,6 +98,7 @@ make.keystroke = function(o) {
     g.lineTo(x-r,y);g.lineTo(x-r*.14,y-r*.18);g.closePath();g.fill();
   }
   return {draw(tt,t,T){
+    const ivory=field.night?paper:ink,red=field.night?gold:rust;
     const clock=t+field.spin;
     const rest=field.idle==null?t:field.idle;
     const open=sstep(1,3.6,t)*(1-sstep(5.4,8.1,t));
@@ -177,7 +182,7 @@ make.keystroke = function(o) {
         if(!s.hot && bend>.05) {
           spot(xx+(startX-dest.x)*bend*.011,yy+(startY-dest.y)*bend*.011,r*.74,.3*bend,ivory);
         }
-        spot(xx,yy,r,lum,(s.hot&&p<.83)?red:ivory);
+        spot(xx,yy,r,lum,(p<.83?s.hot:dest.warm)?red:ivory);
         continue;
       }
       const warm=(m.red&&lift>.2)||s.hot&&u>.57;

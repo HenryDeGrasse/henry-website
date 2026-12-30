@@ -141,7 +141,15 @@ def exercise(browser, engine, width, height, mode):
     study = volume.get_attribute('data-study')
     pdf = volume.get_attribute('data-pdf')
     position = page.evaluate('scrollY')
+    pending = []
+    page.route('**/assets/pdf/core.js',lambda request:pending.append(request),times=1)
     hit('.plate .landmark')
+    page.locator('#codex .binding:not(.bound) .tooling').wait_for()
+    deadline = time.monotonic()+10
+    while not pending and time.monotonic()<deadline:
+        page.wait_for_timeout(25)
+    check(len(pending)==1,'visible cover while page code is still loading')
+    pending[0].continue_()
     bound()
     check(page.locator('.gathering .endpaper').count()==int(not touch),'spread or single page fits screen')
     check(study+'pages.js' in paths and pdf not in paths,'only one copy of the chosen PDF transferred')
@@ -174,7 +182,11 @@ def exercise(browser, engine, width, height, mode):
     page.goto(base+'research/')
     settled()
     check(not reading() and not sound(),'shelf keeps books closed')
-    hit('button.volume[data-study="'+study+'"]')
+    catalog = 'button.volume[data-study="'+study+'"]'
+    # A title longer than the sample note must never push Close out of reach.
+    if touch:
+        page.locator(catalog).evaluate("b=>b.dataset.label='An illustrated study of the entire city clock'")
+    hit(catalog)
     bound()
     check(not sound(), 'mute survived navigation')
     close()

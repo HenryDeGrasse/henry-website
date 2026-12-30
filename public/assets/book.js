@@ -170,20 +170,27 @@ export function open(button,source=button) {
     input.max=doc?.numPages||1;
     $('.of').textContent=doc?(double&&page>1&&page<doc.numPages?'–'+(page+1):'')+' of '+doc.numPages:'';
   }
+  function measure() {
+    const width=desk.clientWidth,height=desk.clientHeight;
+    double=zoom===0 && width>=765 && width/height>=1.18;
+    const margin=width<600 ? 27 : 55;
+    const available=Math.min((width-margin)/(double?2:1),(height-margin)*ratio);
+    const w=zoom ? Math.max(available*scales[zoom],Math.min(width-18,700)*scales[zoom]*.86) : available;
+    return {w,h:w/ratio};
+  }
+  function resize({w,h}) {
+    book.style.setProperty('--leaf',w+'px');
+    book.style.setProperty('--height',h+'px');
+  }
   async function render(n,{reopen=false,flip=false,center=null}={}) {
     if (closed || !doc) return;
     const ticket=++epoch;
     clearTurn();
     for (const job of jobs) job.cancel();
-    const width=desk.clientWidth,height=desk.clientHeight;
-    double=zoom===0 && width>=765 && width/height>=1.18;
+    const {w,h}=measure();
     page=selected=clamp(Math.round(n)||1,1,doc.numPages);
     if(double && page>1) page-=page%2;
     arrows();
-    const margin=width<600 ? 27 : 55;
-    const available=Math.min((width-margin)/(double?2:1),(height-margin)*ratio);
-    const w=zoom ? Math.max(available*scales[zoom],Math.min(width-18,700)*scales[zoom]*.86) : available;
-    const h=w/ratio;
     const leafNos=double ? page===1?[0,1]:[page,page+1] : [page];
     const was=shown;
     book.setAttribute('aria-busy','true');
@@ -194,8 +201,7 @@ export function open(button,source=button) {
       if (flip && page!==was) outgoing.append(...stack.children);
       stack.replaceChildren(...leaves);
       shown=page;
-      book.style.setProperty('--leaf',w+'px');
-      book.style.setProperty('--height',h+'px');
+      resize({w,h});
       book.classList.toggle('spread-open',double);
       desk.classList.toggle('enlarged',!!zoom);
       book.classList.add('bound');
@@ -301,9 +307,11 @@ export function open(button,source=button) {
   document.dispatchEvent(new CustomEvent('meridian-reading',{detail:true}));
   dlg.showModal();
   $('.shut').focus({preventScroll:true});
+  // Present the closed volume straight away, even on a slow connection.
+  resize(measure());
   arrows();
   viewport=new ResizeObserver(()=>{
-    if(!shown)return;
+    if(!shown){resize(measure());return}
     clearTimeout(timer);
     timer=setTimeout(()=>render(selected),90);
   });

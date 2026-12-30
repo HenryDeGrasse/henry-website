@@ -22,21 +22,26 @@
         dlg.showModal();dlg.scrollTop=0;
       });
     }
-    // A copied case-study fragment should also work on a fresh visit.
+    // A copied credits fragment should also work on a fresh visit.
     const fromFragment=()=>{
       if(dlg.open||!location.hash)return;
       const source=Array.from(document.querySelectorAll('[data-detail]'))
         .find(a=>a.getAttribute('href')===location.hash);
-      if(source){source.scrollIntoView({block:'center'});source.click()}
+      if(source){scrollTo({top:0,behavior:'instant'});source.click()}
     };
     addEventListener('hashchange',fromFragment);
     fromFragment();
     dlg.addEventListener('close',()=>{
+      if(dlg.open)return;
       if(sheet.firstElementChild)stash.append(sheet.firstElementChild);
       if(lastLink&&location.hash===lastLink.getAttribute('href')){
         history.replaceState(null,'',lastLink.classList.contains('credit')?'#home':'#work');
       }
-      if(lastLink)lastLink.focus({preventScroll:true});
+      // Native focus restoration happens before the queued close event.
+      // Never pull focus back if the visitor already moved to another control.
+      if(lastLink&&(document.activeElement===body||document.activeElement===dlg)){
+        lastLink.focus({preventScroll:true});
+      }
     });
     dlg.addEventListener('click',e=>{
       const r=dlg.getBoundingClientRect();

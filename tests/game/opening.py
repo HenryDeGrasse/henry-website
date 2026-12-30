@@ -139,6 +139,8 @@ def check(browser,engine,url,size,out):
         expect(page.locator('#tag')).to_have_text('Browser opponent')
         snap('resumed')
         act('#reset')
+        # Let the dialog's italic font finish before the deliberate hard reload.
+        page.evaluate('document.fonts.ready')
         act('#restart button[value="reset"]')
         page.reload()
         expect(page.locator('#status')).to_have_text('Opening roll')

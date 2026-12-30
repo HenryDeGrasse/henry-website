@@ -9,6 +9,7 @@
     const picture = new Image(1536, 1024);
     picture.alt = '';
     picture.decoding = 'async';
+    picture.addEventListener('load', () => slot.classList.add('printed'), {once:true});
     picture.sizes = slot.dataset.sizes;
     picture.srcset = slot.dataset.srcset;
     picture.src = slot.dataset.src;

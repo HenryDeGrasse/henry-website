@@ -70,7 +70,9 @@ img{display:block;height:auto;max-width:100%}
 body:not(.lit) .caret,.lit .still,.flying .caret{display:none}
 .lit .caret{animation:blink 1.45s 3}
 @keyframes blink{50%{opacity:.15}}
-.headline,.cue,.edges{position:absolute;z-index:1;transition:opacity .36s,transform .55s cubic-bezier(.2,.72,.24,1)}
+.headline,.cue,.edges{position:absolute;z-index:1}
+/* Only animate out. Returning to the opening must immediately restore stable controls. */
+.flying .headline,.flying .cue,.flying .edges{transition:opacity .36s,transform .55s cubic-bezier(.2,.72,.24,1)}
 .headline{top:max(calc(var(--head) + 16px),12%);width:100%;text-align:center;pointer-events:none}
 .headline h1{font-size:clamp(68px,min(8.6vw,13svh),164px);line-height:1}
 .headline h1 em{letter-spacing:-.02em;margin-left:.055em}

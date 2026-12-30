@@ -62,8 +62,27 @@ def exercise(browser, engine, width, height, *, mode='default'):
         el = page.locator(selector)
         el.tap() if touch else el.click()
 
-    def frames(selector='.hill canvas'):
+    def frames(selector='.plate .actors'):
         return page.locator(selector).evaluate_all(SAMPLE)
+
+    def life():
+        # Read four non-overlapping areas of the one projected sheet.
+        return page.locator('.plate .actors').evaluate("""el=>{
+          const scale=Math.min(el.width/90,el.height/58.5);
+          const c=document.createElement('canvas');
+          c.width=c.height=132;
+          const ctx=c.getContext('2d',{willReadFrequently:true});
+          return [[19,35],[45,12],[70,38],[45,45]].map(([x,y])=>{
+            ctx.clearRect(0,0,132,132);
+            ctx.drawImage(el,el.width/2+(x-56)*scale,el.height/2+(y-40.25)*scale,
+                          22*scale,22*scale,0,0,132,132);
+            let k=0,n=0;
+            for(const v of new Uint32Array(ctx.getImageData(0,0,132,132).data.buffer)){
+              if(v){k=Math.imul(k^v,16777619);n++}
+            }
+            return [k,n];
+          });
+        }""")
 
     def fit():
         return page.evaluate("""() => {
@@ -76,43 +95,44 @@ def exercise(browser, engine, width, height, *, mode='default'):
         }""")
 
     def high():
-        return [x for x in paths if x.endswith(('-cast.webp', '-2976.webp'))]
+        return [x for x in paths if x.endswith('-cast.webp') or '/city-detail-' in x]
 
     page.goto(base + '#work')
-    page.locator('.hill .expand').wait_for()
+    page.locator('.plate[data-view=hill] .painting[aria-busy=false]').wait_for()
     page.wait_for_load_state('networkidle')
     check(not high(), 'closeups deferred')
     check(not any(x.startswith(('/research/', '/play/')) for x in paths), 'no studies or game on the map')
     if disabled:
-        check(page.locator('.hill .stillness.paused').count() == 1 and not frames(),
-              'reduced motion shows complete static plates')
-        check(all(x.endswith('-still-640.webp') for x in paths if '/art/' in x), 'no automatic motion data')
-        act('.hill .stillness')
-    until("""[...document.querySelectorAll('.hill canvas')].length===3 &&
-         [...document.querySelectorAll('.hill img')].every(i=>i.complete && i.naturalWidth && getComputedStyle(i).opacity==='1')""")
-    page.wait_for_timeout(420)
-    before = frames()
+        check(page.locator('.plate .stillness.paused').count() == 1 and frames()[0][1]==0,
+              'reduced motion shows a complete static city')
+        check(all(x.endswith('city-still.webp') for x in paths if '/art/' in x), 'no automatic motion data')
+        act('.plate .stillness')
+        page.wait_for_load_state('networkidle')
+    page.locator('.plate .painting[aria-busy=false]').wait_for()
+    page.wait_for_timeout(430)
+    check(frames('.plate .pigment')[0][1]>500, 'underlying city is drawn')
+    before = life()
     page.wait_for_timeout(635)
-    after = frames()
-    check(len(before) == 3 and all(a[1]>10 and a[0]!=b[0] for a,b in zip(before,after)),
-          'all three rooms visibly move')
-    act('.hill .stillness')
+    after = life()
+    check(all(a[1]>10 and a[0]!=b[0] for a,b in zip(before,after)),
+          'the Library, Observatory, Garden and piazza visibly move')
+    act('.plate .stillness')
     page.wait_for_timeout(160)
     frozen = frames()
     page.wait_for_timeout(380)
     check(frozen == frames(), 'pause freezes every room')
     if disabled:
         page.emulate_media(reduced_motion='no-preference')
-        until("!document.querySelector('.hill .paused')")
+        until("!document.querySelector('.plate .paused')")
         page.emulate_media(reduced_motion='reduce')
-        until("!!document.querySelector('.hill .paused')")
+        until("!!document.querySelector('.plate .paused')")
         check(True, 'motion preference changes applied')
     if touch:
-        act('.hill .expand')
+        act('.plate .expand')
     else:
-        page.locator('.hill .expand').focus()
+        page.locator('.plate .expand').focus()
         page.keyboard.press('Enter')
-    page.locator('#folio[open] .field').wait_for()
+    page.locator('#folio[open] .field[aria-busy=false]').wait_for()
     page.wait_for_timeout(250)
     check(fit(), 'all tools in bounds')
     check(not high() and frames('#folio .paper')[0][1]>500, 'whole map has ink and no closeup transfer')
@@ -120,7 +140,7 @@ def exercise(browser, engine, width, height, *, mode='default'):
     field = page.locator('.field')
     rect = field.bounding_box()
     x,y = (rect['x']+rect['width']/2, rect['y']+rect['height']/2)
-    dx = min(rect['width']*.97, rect['height']*.97*7100/4790)
+    dx = min(rect['width']*.97, rect['height']*.97*90/58.5)
     target = (x-.26*dx, y+.145*dx)
     if touch:
         page.touchscreen.tap(*target)
@@ -128,8 +148,8 @@ def exercise(browser, engine, width, height, *, mode='default'):
         page.mouse.click(*target)
     page.locator('[data-focus=library][aria-pressed=true]').wait_for()
     page.locator('.field[aria-busy=false]').wait_for()
-    check(set(map(lambda n: Path(n).name, high())) == {'library-2976.webp', 'library-cast.webp'},
-          'only the selected room loads large files')
+    check(set(map(lambda n: Path(n).name, high())) == {'city-detail-0.webp','city-detail-1.webp','library-cast.webp'},
+          'only the selected actors and visible strips load in detail')
     check(page.locator('#folio .visit').get_attribute('href') == '#research', 'library opens research')
     initial = frames('#folio .paper')
     if touch:
@@ -165,8 +185,11 @@ def exercise(browser, engine, width, height, *, mode='default'):
     check(initial==frames('#folio .paper'), 'fit restores the original composition')
     act('#folio .redraw')
     page.wait_for_timeout(730)
-    check(float(page.locator('#folio .paper').evaluate("e=>getComputedStyle(e).opacity"))<.65
-          and frames('#folio .live')[0][1]>10, 'ink lines before the color returns')
+    opacity = float(page.locator('#folio .paper').evaluate("e=>getComputedStyle(e).opacity"))
+    if disabled:
+        check(opacity == 1, 'no forced redraw with reduced motion')
+    else:
+        check(opacity<.65 and frames('#folio .live')[0][1]>10, 'ink lines before the color returns')
     until("document.querySelector('#folio .paper').style.opacity==='1'")
     page.wait_for_timeout(570)
     act('#folio .stillness')
@@ -178,7 +201,7 @@ def exercise(browser, engine, width, height, *, mode='default'):
         first = frames('#folio .live')
         page.wait_for_timeout(480)
         check(first!=frames('#folio .live') and first[0][1]>10, name+' animation in focus')
-    check(len(set(high()))==6,'each closeup has a full background and moving layer')
+    check(len(set(high()))==6,'three background strips and three focused casts')
     if width==390:
         page.set_viewport_size({'width':height,'height':width})
         page.wait_for_timeout(240)
@@ -186,9 +209,30 @@ def exercise(browser, engine, width, height, *, mode='default'):
         page.set_viewport_size({'width':width,'height':height})
         page.wait_for_timeout(230)
     page.keyboard.press('Escape')
-    until("document.activeElement.matches('.hill .expand') && !document.querySelector('dialog[open]')")
+    until("document.activeElement.matches('.plate .expand') && !document.querySelector('dialog[open]')")
     check(True,'Escape returns focus to the caller')
-    act('.hill [data-room=library]')
+    if not disabled:
+        shots = [frames('.plate .pigment')[0][0]]
+        for id,view in [('research','library'),('engineering','observatory'),('garden','garden'),('about','dusk')]:
+            page.evaluate("""id=>{
+              const stop=document.getElementById(id);
+              const roof=parseFloat(getComputedStyle(stop).scrollMarginTop);
+              scrollBy(0,stop.getBoundingClientRect().top-roof-(innerHeight-roof)*.54)
+            }""", id)
+            page.wait_for_timeout(620)
+            shots.append(frames('.plate .pigment')[0][0])
+            page.evaluate("id=>document.getElementById(id).scrollIntoView()", id)
+            page.locator(f'.plate[data-view={view}]').wait_for()
+            page.wait_for_timeout(810)
+            shots.append(frames('.plate .pigment')[0][0])
+        check(len(set(shots))==9, 'native scroll gives four distinct destinations and four intermediate views')
+        check(page.locator('.plate').evaluate("e=>Number(e.style.getPropertyValue('--night'))>.92"),
+              'last section lit at dusk')
+        page.evaluate("document.getElementById('work').scrollIntoView()")
+        page.locator('.plate[data-view=hill]').wait_for()
+    act('.plate .pin[href="#research"]')
+    page.locator('.plate[data-view=library]').wait_for()
+    act('.plate .expand')
     page.locator('[data-focus=library][aria-pressed=true]').wait_for()
     act('#folio .visit')
     until("!document.querySelector('dialog[open]') && location.hash==='#research'")

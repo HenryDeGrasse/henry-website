@@ -5,7 +5,18 @@ from urllib.parse import urlsplit, urljoin
 from hashlib import sha256
 import json
 import re
-from build import require, visible
+from build import book_chunks, require, visible
+
+# Pinned upstream distribution and exact reviewed audio modules. A damaged
+# worker, an unexpected substitution or an incomplete MP3 must stop a release.
+PINNED = {
+    'assets/pdf/LICENSE.txt': '0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594',
+    'assets/pdf/core.js': '522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42',
+    'assets/pdf/worker.js': 'b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31',
+    'assets/sound/rose.js': 'bff62096d0e84a112b1206e653ca32958f6d335f2b566c0dc29ef40270ec5266',
+    'assets/sound/leaves.js': 'dc7dda40741c56c71f0d031bc73310182b1d98fe1dc98fd7de2541a42ff0a433',
+    'assets/sound/lute.js': '6f5a09f111e82134d2762cf0c90cc5c7a539c0f703f7e94bc851262784580b49',
+}
 
 class Links(HTMLParser):
     def __init__(self):
@@ -27,7 +38,7 @@ class Links(HTMLParser):
                     pieces=option.strip().split()
                     require(len(pieces)==2 and re.fullmatch(r'[1-9][0-9]*w',pieces[1]), 'bad image candidate')
                     self.refs.append((tag,pieces[0]))
-        for key in ('href','src','poster','action','data-src','data-full','data-cast'):
+        for key in ('href','src','poster','action','data-src','data-study','data-pdf'):
             if key in attr:
                 self.refs.append((tag,attr[key]))
 
@@ -42,7 +53,7 @@ def approved_files(manifest):
     """Independently enumerate every byte eligible for this release."""
     site=manifest['site']
     require(visible(site), 'site not released')
-    paths=set(site['files']) | {'index.html','assets/style.css','assets/galaxy.js'}
+    paths=set(site['files']) | {'index.html','assets/style.css','assets/arrival.js'}
     if visible(manifest['game']):
         paths.update('play/'+name for name in manifest['game']['files'])
     for item in manifest['papers']:
@@ -52,6 +63,7 @@ def approved_files(manifest):
         paths.update({'research/index.html',base+'index.html'})
         if item.get('pdf'):
             paths.add(base+item['pdf'])
+            paths.add(base+'pages.js')
         if item.get('figures'):
             paths.add('assets/reader.js')
             paths.update(base+f['file'] for f in item['figures'])
@@ -61,9 +73,13 @@ def check_drawing(source):
     """Each room is a data-only ES module. Catch mismatched or truncated exports."""
     require(source.startswith('export default ') and source.endswith(';\n'), 'invalid drawing module')
     drawing=json.loads(source[15:-2])
-    require(drawing['w']==3348 and 0<drawing['h']<=4096 and 0<drawing['scale']<=1, 'invalid drawing scale')
-    require(len(drawing['pens'])==24 and all(re.fullmatch('[M0-9 -]*',p) for p in drawing['pens']),
-            'incomplete pen paths')
+    if 'pens' in drawing:
+        require(len(drawing['pens'])==24 and any(drawing['pens'])
+                and all(re.fullmatch('[M0-9 -]*',p) for p in drawing['pens']), 'incomplete pen paths')
+        require(drawing['lamps'] and all(len(p)==3 and 0<p[0]<90 and 0<p[1]<58.5
+                for p in drawing['lamps']), 'missing city lights')
+        return
+    require(len(drawing['origin'])==2 and 0<drawing['scale']<=1, 'invalid drawing scale')
     boxes=drawing['boxes']
     require(boxes and drawing['actors'] and all(len(b)==6 and min(b[2:4])>0 for b in boxes),
             'missing animation cells')
@@ -86,12 +102,21 @@ def verify(root, manifest):
     pages={}
     links=[]
     files={}
+    books={f"research/{p['id']}/pages.js": root/'research'/p['id']/p['pdf']
+           for p in manifest['papers'] if visible(p) and p.get('pdf')}
     for path in sorted(root.rglob('*')):
         require(not path.is_symlink(),'no output symlinks')
         if not path.is_file(): continue
         name=path.relative_to(root).as_posix()
         require(not any(p.startswith('.') for p in name.split('/')), 'hidden output')
         files[name]=sha(path)
+        if name in books:
+            # Check the entire envelope and payload, including the absence
+            # of trailing script. No large base64 string is held in memory.
+            with path.open('rb') as module:
+                require(all(module.read(len(chunk))==chunk for chunk in book_chunks(books[name]))
+                        and not module.read(1), 'book differs from PDF')
+            continue
         if path.suffix not in ('.html','.css','.js','.svg'): continue
         source=path.read_text()
         require(not re.search(r'%%[A-Z_]+%%',source),'unresolved template token')
@@ -110,6 +135,13 @@ def verify(root, manifest):
     require(set(files)==approved_files(manifest),'release differs from file allowlist')
     require({'assets/ink.css','assets/ink.js','assets/art/gothic-world-LICENSE.txt'}<=files.keys(),
             'missing drawing controls or attribution')
+    art = {'city.js', 'city-still.webp', 'city-dusk.webp'}
+    art.update('city-'+size+'.webp' for size in ['800','1620','2700','detail-0','detail-1','detail-2'])
+    art.update(place+file for place in ['library','observatory','garden','piazza']
+               for file in ['.js','-cast.webp','-small.webp'])
+    require(all('assets/art/'+name in files for name in art),'incomplete town')
+    require({'assets/instruments.js','assets/book.js','assets/book.css'}<=files.keys(), 'missing book viewer')
+    require(all(files.get(k)==v for k,v in PINNED.items()), 'altered reader or sound')
     for name,tag,ref in links:
         if ref.startswith('data:image/') and tag in ('link','img','css'): continue
         parsed=urlsplit(ref)

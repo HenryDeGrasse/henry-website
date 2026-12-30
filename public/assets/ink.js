@@ -1,205 +1,454 @@
-// Meridian Hill · Playback of the original Blood drawings in tools/ink.
-// All geometry, pose lighting, occlusion, pigment and hatching are compiled
-// offline. The points below are in the 90 dots/metre drawing coordinate system.
-const paper = new Map();
-const layers = new Set();
-const waiting = new Map();
+// Meridian Hill. One projection shared by the entrance, walk and zoom viewer.
+// Distances are metres on the sheet, as in tools/ink/meridian.blood.
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const names = {hill:'Meridian Hill',library:'The Library',observatory:'The Observatory',garden:'The Garden'};
+const save = !!navigator.connection?.saveData;
+const art = '/assets/art/';
+const clamp = (v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const smooth = t=>t*t*(3-2*t);
+const mix = (a,b,t)=>a+(b-a)*t;
+const names = {hill:'Meridian Hill', library:'The Library', observatory:'The Observatory',
+  garden:'The Garden', dusk:'Meridian Hill at dusk'};
 const plates = {
-  hill: ['Three rooms on the hill', 'A library and water garden sit below a clock tower.'],
-  library: ['The Library of Two Lights', 'A giant book turns a page between a sun and a moon. Two quills write at opposite desks.'],
-  observatory: ['The Meridian Clock', 'A sun and moon turn above a train of brass gears. Two observers watch the sky.'],
-  garden: ['The Water Garden', 'A mill wheel turns over a pond. Two players roll a three and a one by a maple tree.']
+  hill:['Meridian Hill','Bridges lead from a compass rose to the Library, the Observatory and the Garden.'],
+  library:['The Library of Two Lights','A giant book turns a page between a sun and a moon. Two quills write at opposite desks.'],
+  observatory:['The Meridian Clock','A sun and moon turn above a train of brass gears. Two observers watch the sky.'],
+  garden:['The Water Garden','A mill wheel turns over a pond. Two players roll a three and a one by a maple tree.']
 };
 const links = {library:'#research',observatory:'#engineering',garden:'#garden'};
-const tempo = 12 / 1000;
-const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
-let held = motion.matches || !!navigator.connection?.saveData;
-let clock = 0, last = 0, ticking = 0, modal = null;
-const drawingTime = 1350;
-
-function image(url) {
-  const pic = new Image();
-  pic.decoding = 'async';
-  pic.src = url;
-  return pic.decode().then(()=>pic);
+const bounds={key:'hill',x:0,y:0,w:90,h:58.5};
+const sheet=[
+  {key:'library',x:.3,y:19.3,w:38.5,h:34.8},
+  {key:'observatory',x:25.5,y:.2,w:39,h:31.6},
+  {key:'garden',x:51.9,y:20.5,w:37.8,h:33.2}
+];
+const square={key:'piazza',x:26.4,y:29,w:37.2,h:31.6};
+const places={hill:bounds,dusk:bounds,...Object.fromEntries(sheet.map(s=>[s.key,s]))};
+const positions={research:'library',engineering:'observatory',garden:'garden',about:'dusk'};
+const pick=(x,y)=>{
+  if (Math.abs(x-45)<17 && y>0 && y<32-Math.abs(x-45)*.42) return sheet[1];
+  return [sheet[0],sheet[2]].find(s=>x>=s.x && x<s.x+s.w && y>=s.y && y<s.y+s.h);
+};
+const tempo=12/1000;
+let held=motion.matches || save;
+let clock=0, last=0, ticking=0, modal=null, street=null;
+let drawing, linework, targets=[], cityLight;
+const cast=new Map(), images=new Map(), jobs=new Map();
+function requestFrame() {
+  if (!ticking && !document.hidden) ticking=requestAnimationFrame(frame);
 }
-
-function roomFor(tile) {
-  const key = tile.dataset.room;
-  if (paper.has(key)) return paper.get(key);
-  const room = {key, tile, urls:tile.dataset.srcset.split(', ').map(c=>c.split(' ')[0])};
-  room.ready = Promise.all([import(tile.dataset.src), image(tile.dataset.cast)]).then(([source,small]) => {
-    Object.assign(room,source.default,{small});
-    room.lines = room.pens.map(path=>new Path2D(path));
-    // Frames with a higher depth come first. Shadows go on the floor.
-    room.cast = room.actors.map(([mote,seq,spin]) => ({mote,seq,spin,i:0,d:0}));
-    room.paint = (ctx, tick, detail, motes) => {
-      const sheet = detail && room.large || small;
-      const ratio = sheet===small ? 1/3 : 1;
-      const beat = Math.floor(tick);
-      for (const a of room.cast) {
-        a.i = beat*5 % a.seq.length;
-        a.d = a.seq[a.i+4];
+function invalidate() {
+  street?.refresh();
+  modal?.refresh();
+  requestFrame();
+}
+function picture(key) {
+  if (!jobs.has(key)) {
+    const pic=new Image();
+    pic.decoding='async';
+    pic.src=art+'city-'+key+'.webp';
+    jobs.set(key,pic.decode().then(()=>{images.set(key,pic);invalidate();return pic}).catch(()=>{
+      if (key!== 'still') picture('still');
+    }));
+  }
+  return images.get(key);
+}
+function engraving() {
+  if (!drawing) drawing=import('/assets/art/city.js').then(({default:data})=>{
+    cityLight=data.lamps;
+    linework=data.pens.map(path=>new Path2D(path));
+    // A fingertip mark comes to rest on a real point of a drawn contour.
+    for (const path of data.pens) {
+      const pts=path.match(/-?\d+/g)||[];
+      for (let i=0;i<pts.length;i+=2) targets.push([Number(pts[i])/60,Number(pts[i+1])/60]);
+    }
+    invalidate();
+  }).catch(()=>{drawing=null});
+}
+function actorSet(key) {
+  if (cast.has(key)) return cast.get(key);
+  const group={};
+  cast.set(key,group);
+  const load=(size)=>{
+    const pic=new Image();
+    pic.decoding='async';
+    pic.src=art+key+'-'+size+'.webp';
+    return pic.decode().then(()=>pic);
+  };
+  group.detail=()=>{
+    group.full ||= load('cast').then(pic=>{group.large=pic;invalidate()}).catch(()=>{});
+  };
+  group.ready=Promise.all([import(art+key+'.js'),load('small')]).then(([source,small])=>{
+    const {boxes,actors,origin,scale}=source.default;
+    const people=actors.map(([mote,seq,spin])=>({mote,seq,spin,i:0,d:0}));
+    group.paint=(ctx,tick,full,motes)=>{
+      const atlas=full && group.large || small;
+      const factor=atlas===small ? 1/3 : 1;
+      const beat=Math.floor(tick);
+      ctx.save();
+      ctx.translate(...origin);
+      ctx.scale(1/90,1/90);
+      for (const a of people) {
+        a.i=beat*5%a.seq.length;
+        a.d=a.seq[a.i+4];
       }
-      room.cast.sort((a,b)=>b.d-a.d);
-      for (let pass=1; pass>=0; pass--) {
-        for (const {mote,seq,i,spin} of room.cast) {
-          const id = seq[i+pass];
+      people.sort((a,b)=>b.d-a.d);
+      for (let pass=1;pass>=0;pass--) {
+        for (const {mote,seq,i,spin} of people) {
+          const id=seq[i+pass];
           if (id<0 || (mote && !motes)) continue;
-          const [sx,sy,w,h,x,y] = room.boxes[id];
+          const [sx,sy,w,h,x,y]=boxes[id];
           if (spin) {
             ctx.save();
             ctx.translate(spin[0],spin[1]);
             ctx.rotate(tick*(Math.PI*2/spin[2]));
             ctx.translate(-spin[0],-spin[1]);
           }
-          ctx.drawImage(sheet,sx*ratio,sy*ratio,w*ratio,h*ratio,
-            (seq[i+2]+x)/8,(seq[i+3]+y)/8,w/room.scale,h/room.scale);
+          ctx.drawImage(atlas,sx*factor,sy*factor,w*factor,h*factor,
+            (seq[i+2]+x)/8,(seq[i+3]+y)/8,w/scale,h/scale);
           if (spin) ctx.restore();
         }
       }
+      ctx.restore();
     };
-    return room;
-  });
-  paper.set(key,room);
-  return room;
+    invalidate();
+  }).catch(()=>{picture('still')});
+  return group;
 }
-
-// The first pass retraces a selection of the actual pen contours. Leave the
-// page usable throughout. The finished ink has many more lines than this pass.
-function sketch(ctx,room,amount) {
+function awaken() {
+  engraving();
+  picture(800);
+  const load=()=>{for (const s of [...sheet,square]) actorSet(s.key)};
+  if (images.has(800)) load(); else jobs.get(800).then(load);
+}
+export function prepare() {
+  if (held) picture('still'); else awaken();
+}
+export function pointOnDrawing(fraction) {
+  return targets[Math.floor(fraction*targets.length)];
+}
+function sketch(ctx,amount,scale) {
+  if (!linework || amount<=0 || amount>=1) return;
   ctx.save();
-  ctx.strokeStyle = '#573b29';
-  ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.lineWidth = 3.4;
-  const end = Math.round(24*clamp(amount*1.55,0,1));
-  ctx.globalAlpha = .79*clamp((1-amount)*2.3,0,1);
-  for(let i=0;i<end;i++) ctx.stroke(room.lines[i]);
+  ctx.scale(1/60,1/60);
+  ctx.lineCap=ctx.lineJoin='round';
+  ctx.strokeStyle='#342d38';
+  ctx.lineWidth=clamp(59/scale,1.5,8.3);
+  ctx.globalAlpha*=.77*clamp((1-amount)*3.4);
+  const count=clamp(amount*1.53)*linework.length;
+  for(let i=0;i<count;i++) {
+    const a=ctx.globalAlpha;
+    ctx.globalAlpha*=clamp(count-i);
+    ctx.stroke(linework[i]);
+    ctx.globalAlpha=a;
+  }
   ctx.restore();
 }
-
-function drawingLayer(node,room,drawIn) {
-  const canvas = document.createElement('canvas');
-  const base = node.querySelector('img');
-  const ctx = canvas.getContext('2d');
-  const layer = {node,base,room,canvas,ctx,visible:false,started:drawIn ? null : -drawingTime};
-  if (drawIn) base.style.opacity = '0';
-  node.append(canvas);
-  const resize = () => {
-    const width = Math.max(1,Math.min(1580,Math.round(node.clientWidth * Math.min(2.5,devicePixelRatio))));
-    const height = Math.round(width*room.h/room.w);
-    if (width!==canvas.width || height!==canvas.height) {
-      canvas.width = width;
-      canvas.height = height;
-      layer.dirty = true;
-      requestFrame();
-    }
-  };
-  new ResizeObserver(resize).observe(node);
-  resize();
-  layers.add(layer);
-  visibility.observe(node);
-}
-
-const visibility = new IntersectionObserver(changes=>{
-  for (const e of changes) {
-    for (const layer of layers) if (layer.node===e.target) {
-      // Give a visitor scrolling by hand a chance to see the first stroke.
-      layer.visible = e.isIntersecting && (layer.started!==null || e.intersectionRatio>=.12);
-      layer.dirty = true;
+function backdrop(ctx,scale,x,y,boxW,boxH,detail,dusk=0) {
+  // Keep the proof on paper until a sharper rendering is actually decoded.
+  const preview=images.get(2700)||images.get(1620)||images.get(800);
+  const page=preview||images.get('still');
+  if (!page) return false;
+  ctx.drawImage(page,0,0,90,58.5);
+  let ready=true;
+  if (detail && (detail!==true || scale>32)) {
+    for(let i=0;i<3;i++) {
+      if (i*30>x+boxW || (i+1)*30<x) continue;
+      const strip=picture('detail-'+i);
+      if (!strip) {ready=false; continue}
+      const start=Math.max(0,i*30-.2);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(i*30,0,30,58.5); ctx.clip();
+      ctx.drawImage(strip,start,0,strip.naturalWidth/60,58.5);
+      ctx.restore();
     }
   }
-  requestFrame();
-}, {threshold:[0, .12]});
-
-function draw(layer,now) {
-  const {room,canvas,ctx,base} = layer;
-  if (held && !layer.dirty) return;
-  layer.dirty = false;
-  if (layer.started===null) layer.started = now;
-  const amt = held ? 1 : Math.min(1,(now-layer.started)/drawingTime);
-  const pigment = clamp((amt-.22)/.58,0,1);
-  ctx.setTransform(canvas.width/room.w,0,0,canvas.height/room.h,0,0);
-  ctx.clearRect(0,0,room.w,room.h);
-  if (amt<1 || !layer.finished) {
-    base.style.opacity = String(pigment);
-    if (amt<1) sketch(ctx,room,amt);
-    else layer.finished = true;
+  if (dusk>0 && images.has('dusk')) {
+    ctx.save();
+    ctx.globalAlpha*=dusk;
+    ctx.drawImage(images.get('dusk'),0,0,90,58.5);
+    ctx.restore();
   }
-  if (amt>.46) {
-    ctx.globalAlpha = clamp((amt-.46)/.45,0,1);
-    room.paint(ctx,clock*tempo,false,canvas.width>=340);
-    ctx.globalAlpha = 1;
+  return ready;
+}
+function life(ctx,scale,x,y,w,h,detail,dusk=0) {
+  let ready=true;
+  ctx.save();
+  ctx.globalAlpha*=1-.29*dusk;
+  for (const s of [...sheet,square]) {
+    if (s.x>x+w+1 || s.y>y+h+1 || s.x+s.w<x-1 || s.y+s.h<y-1) continue;
+    const people=cast.get(s.key);
+    if (!people?.paint) {ready=false;continue}
+    if ((detail===s.key || (detail===true && scale>21)) && !people.large) {
+      people.detail(); ready=false;
+    }
+    people.paint(ctx,clock*tempo,true,scale>=12);
   }
+  ctx.restore();
+  if (dusk>0 && cityLight) {
+    ctx.save();
+    for (let i=0;i<cityLight.length;i++) {
+      const [cx,cy,power]=cityLight[i];
+      const r=clamp(Math.sqrt(power)*1.59,.69,2.36);
+      const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+      glow.addColorStop(0,'#fff4a3');
+      glow.addColorStop(.13,'#ffc562ba');
+      glow.addColorStop(.5,'#ffaf4c49');
+      glow.addColorStop(1,'#f49d4300');
+      ctx.globalAlpha=dusk*(.86+.13*Math.sin(clock*.003+i*3.63));
+      ctx.fillStyle=glow;
+      ctx.fillRect(cx-r,cy-r,r*2,r*2);
+    }
+    ctx.restore();
+  }
+  return ready;
 }
-
-function requestFrame() {
-  if (!ticking && !document.hidden) ticking=requestAnimationFrame(tick);
+export function entrance(ctx,box,progress) {
+  // The caller draws in CSS pixels and supplies the same transform as the
+  // sticky view. The masonry is inked first, then washed and brought to life.
+  const {x,y,scale}=box;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(scale,scale);
+  const wet=smooth(clamp((progress-.32)/.58));
+  ctx.globalAlpha=wet;
+  backdrop(ctx,scale,0,0,90,58.5,false);
+  ctx.globalAlpha=1;
+  sketch(ctx,progress,scale);
+  if (progress>.61) {
+    ctx.globalAlpha=smooth(clamp((progress-.61)/.36));
+    life(ctx,scale,0,0,90,58.5,false);
+  }
+  ctx.restore();
 }
-function tick(now) {
-  ticking = 0;
-  const dt = now-last;
-  if (document.hidden) return;
-  if (dt < (modal ? 1000/55 : 1000/26) && !held) { requestFrame(); return; }
-  if (!held) clock += Math.min(dt,110);
+function frame(now) {
+  ticking=0;
+  if(document.hidden) return;
+  const dt=Math.max(0,now-last);
+  if (dt<(modal || street?.moving ? 1000/62 : 1000/29) && !held) {requestFrame();return}
+  if(!held) clock+=Math.min(dt,100);
   last=now;
-  let active = false;
-  if (modal) {
-    active = modal.draw(now);
-  } else {
-    for (const layer of layers) if (layer.visible) {
-      draw(layer,now);
-      active ||= !held;
-    }
-  }
-  if (active) requestFrame();
+  if (modal ? modal.draw(now) : street?.draw(now,dt)) requestFrame();
 }
-
-document.addEventListener('visibilitychange',()=>{last=performance.now(); requestFrame()});
+document.addEventListener('visibilitychange',()=>{ last=performance.now(); requestFrame() });
 function updateControls() {
-  for (const b of document.querySelectorAll('.stillness')) {
+  for(const b of document.querySelectorAll('.stillness')) {
     b.classList.toggle('paused',held);
-    b.setAttribute('aria-label', b.title = held ? 'Play animation' : 'Pause animation');
+    b.setAttribute('aria-label',b.title=held?'Play animation':'Pause animation');
   }
 }
 function pause(value) {
-  held = value;
+  held=value;
   if (held) modal?.settle();
-  last = performance.now();
-  if (!held) {
-    for (const start of waiting.values()) start();
-    waiting.clear();
-  }
-  for (const l of layers) {
-    l.dirty = true;
-    l.started = -drawingTime;
-  }
+  else awaken();
+  last=performance.now();
   updateControls();
-  requestFrame();
+  invalidate();
 }
 motion.addEventListener('change',e=>pause(e.matches));
 
 
-// Inspect the sheet without taking over ordinary page scrolling. On the page
-// only native links and buttons handle input. A pinch inside the open drawing
-// uses its local coordinates so the point between the fingers stays put.
-const sheet = [
-  ['observatory',1874,-40,3351,3132],
-  ['library',-78,1969,3521,2844],
-  ['garden',3657,2031,3521,2745]
-].map(([key,x,y,w,h])=>({key,x,y,w,h:h*w/3348}));
-const bounds = {key:'hill',x:0,y:0,w:7100,h:4790};
-// The rear platform reaches down between its neighbours. Give the clock
-// priority on that diamond even if a transparent corner sits above it.
-function pick(x,y) {
-  const top = sheet[0];
-  const dx = Math.abs((x-top.x)/top.w-.5);
-  const dy = (y-top.y)/top.h;
-  if (dx<.48 && dy>=0 && dy<.93-dx*.76) return top;
-  return sheet.slice(1).find(s=>x>=s.x && x<s.x+s.w && y>=s.y && y<s.y+s.h);
+// Zoom stays inside an explicit dialog. The regular page never handles wheel,
+// pinch or vertical swipes. Each pose is a crop of the very same drawing.
+function pose(key,width,height) {
+  const s=places[key];
+  const fit=Math.min(width/s.w,height/s.h);
+  // On a wide, short stage keep some streets in frame beside the landmark.
+  const scale=s===bounds ? fit : fit*1.08;
+  return {x:s.x+s.w/2,y:s.y+s.h/2,scale,dusk:key==='dusk'?1:0};
 }
+function course(from,to,t) {
+  const curve=Math.sin(t*Math.PI);
+  const two=from.scale>to.scale*.7 && to.scale>from.scale*.7;
+  return {x:mix(from.x,to.x,t), y:mix(from.y,to.y,t)+(two?2.2:4.4)*curve,
+          scale:mix(from.scale,to.scale,t)*(1-(two?.19:.11)*curve), dusk:mix(from.dusk,to.dusk,t)};
+}
+function walk(plate) {
+  const box=plate.querySelector('.painting');
+  const ctrl=plate.querySelector('.stillness');
+  const expand=plate.querySelector('.expand');
+  const area=plate.querySelector('.landmark');
+  const tag=plate.querySelector('.place');
+  const markers=plate.querySelector('.markers');
+  const bg=box.querySelector('.pigment'), fg=box.querySelector('.actors');
+  const base=bg.getContext('2d'),ctx=fg.getContext('2d');
+  const stops=Array.from(document.querySelectorAll('.walk > section'));
+  const book=document.querySelector('#research .volume:not([hidden])');
+  const game=document.querySelector('#garden .actions a[href="/play/"]');
+  const pins=Array.from(markers.querySelectorAll('.pin'));
+  const locations={research:[10,23],engineering:[55,4.7],garden:[78.1,23.2]};
+  const available=['library','observatory','garden'].filter(k=>document.getElementById(links[k].slice(1)));
+  const features={library:[19.54,35.37,9.2,6.1], observatory:[45,9.1,12.2,12.2], garden:[70.45,38.79,15.3,9.1]};
+  let width,height,dpr,current,goal,here,dirty=true,visible=false;
+  let change=0,started=false,staticOnly=held,reading=false;
+
+  function choose(key) {
+    if (current===key) return;
+    current=key;
+    plate.dataset.view=key;
+    tag.textContent=names[key];
+    expand.setAttribute('aria-label','Explore '+names[key]);
+    markers.hidden=key!=='hill';
+    area.hidden=!features[key];
+    const action=key==='library' && book ? 'Open book' :
+      key==='garden' && game ? 'Play Backgammon' : 'Look closer';
+    area.dataset.action=action;
+    area.setAttribute('aria-label',action);
+    if (key==='dusk' && !staticOnly) picture('dusk');
+    if (key!=='hill' && key!=='dusk' && width*dpr>640 && !staticOnly) picture(2700);
+    window.Meridian?.district(key);
+  }
+  function layout() {
+    const r=box.getBoundingClientRect();
+    width=r.width; height=r.height;
+    if (width<1 || height<1) return;
+    dpr=Math.min(2.25,devicePixelRatio,Math.sqrt(3200000/(width*height)));
+    for (const c of [bg,fg]) {
+      c.width=Math.round(width*dpr); c.height=Math.round(height*dpr);
+    }
+    const overview=pose('hill',width,height);
+    for (const pin of pins) {
+      const pt=locations[pin.hash.slice(1)];
+      if (!pt) {pin.hidden=true;continue}
+      pin.style.left=(width*.5+(pt[0]-45)*overview.scale)+'px';
+      pin.style.top=(height*.5+(pt[1]-29.25)*overview.scale)+'px';
+    }
+    if (width*dpr>850 && !staticOnly) picture(1620);
+    dirty=true;
+    read(true);
+  }
+  function read(snap=false) {
+    if (!width || !height) return;
+    const roof=parseFloat(getComputedStyle(stops[1]).scrollMarginTop)||0;
+    const band=Math.max(120,innerHeight-roof);
+    let key='hill',next='hill',amount=0;
+    for (const section of stops.slice(1)) {
+      const top=section.getBoundingClientRect().top;
+      const stage=positions[section.id];
+      if (top>roof+band*.89) break;
+      if (top<roof+band*.05) {key=stage;next=stage;continue}
+      next=stage;
+      amount=smooth(clamp((roof+band*.89-top)/(band*.84)));
+      break;
+    }
+    if (scrollY+innerHeight>=document.documentElement.scrollHeight-2) key=next='dusk';
+    goal=key===next ? pose(key,width,height) : course(pose(key,width,height),pose(next,width,height),amount);
+    const leading=amount>.51?next:key;
+    choose(leading);
+    if (held) goal=pose(leading,width,height);
+    if (snap || !here || held || !visible) here={...goal};
+    moving();
+  }
+  function moving() {
+    controller.moving=dirty=true;
+    requestFrame();
+  }
+  function travel() {
+    if (change) return;
+    change=requestAnimationFrame(()=>{
+      change=0;
+      if (visible) read();
+    });
+  }
+  function draw(now,dt) {
+    if (!visible || !here || reading) return false;
+    if (held && !dirty) return false;
+    const ease=held ? 1 : 1-Math.exp(-clamp(dt,8,55)/112);
+    let distance=0;
+    for (const k of ['x','y','scale','dusk']) {
+      const diff=goal[k]-here[k];
+      distance+=Math.abs(diff)*(k==='dusk'?30:1);
+      if (Math.abs(diff)>.0001) here[k]+=diff*ease;
+    }
+    controller.moving=!held && distance>.003;
+    if (distance>0) dirty=true;
+    if (!controller.moving) here={...goal};
+    const {x,y,scale,dusk}=here;
+    const rate=scale*dpr;
+    const bx=width/2-x*scale,by=height/2-y*scale;
+    const args=[rate,-bx/scale,-by/scale,width/scale,height/scale,false,dusk];
+    if (dirty) {
+      base.resetTransform();
+      base.clearRect(0,0,bg.width,bg.height);
+      base.setTransform(rate,0,0,rate,bx*dpr,by*dpr);
+      base.imageSmoothingQuality=controller.moving?'medium':'high';
+      backdrop(base,...args);
+      if (features[current]) {
+        area.classList.toggle('resting',distance<.18 && Math.abs(here.x-pose(current,width,height).x)<1);
+        const [u,v,w,h]=features[current];
+        area.style.left=bx+u*scale+'px'; area.style.top=by+v*scale+'px';
+        area.style.width=w*scale+'px'; area.style.height=h*scale+'px';
+      }
+      plate.style.setProperty('--approach',String(clamp((scale/pose('hill',width,height).scale-1)*2.5)));
+      plate.style.setProperty('--night',String(dusk));
+      dirty=false;
+    }
+    ctx.resetTransform();
+    ctx.clearRect(0,0,fg.width,fg.height);
+    ctx.setTransform(rate,0,0,rate,bx*dpr,by*dpr);
+    const alive=staticOnly || life(ctx,...args);
+    const done=alive && (images.has('still')||images.has(800));
+    if (done!==started) {
+      started=done;
+      box.setAttribute('aria-busy',String(!done));
+    }
+    return !held;
+  }
+  function inspect() {
+    explore(expand,current==='dusk'?'hill':current);
+  }
+  function activate() {
+    if (current==='library' && book) window.Meridian.read(book,area);
+    else if (current==='garden' && game) game.click();
+    else inspect();
+  }
+  area.addEventListener('click',activate);
+  box.addEventListener('click',e=>{
+    if (e.target.closest('a,button')) return;
+    if (here && current==='hill') {
+      const r=box.getBoundingClientRect();
+      const hit=pick(here.x+(e.clientX-r.left-width/2)/here.scale,here.y+(e.clientY-r.top-height/2)/here.scale);
+      if (hit && available.includes(hit.key)) {location.hash=links[hit.key];return}
+    }
+    inspect();
+  });
+  ctrl.hidden=expand.hidden=false;
+  ctrl.addEventListener('click',()=>pause(!held));
+  expand.addEventListener('click',inspect);
+  updateControls();
+  const view=new IntersectionObserver(entries=>{
+    visible=entries[0].isIntersecting;
+    if (visible) {read(true);last=performance.now()}
+  });
+  view.observe(plate);
+  const resize=new ResizeObserver(layout);
+  resize.observe(box);
+  resize.observe(document.querySelector('.walk'));
+  addEventListener('resize',layout);
+  addEventListener('scroll',travel,{passive:true});
+  document.addEventListener('meridian-reading',e=>{
+    reading=e.detail;
+    if (!reading) {dirty=true;requestFrame()}
+  });
+  const controller={draw,moving:false, refresh(){
+    if (staticOnly && (!held || modal)) {
+      staticOnly=false;
+      awaken();
+      layout();
+    }
+    dirty=true;
+    if (visible && held) read(true);
+  }};
+  layout();
+  return controller;
+}
+export function mount(plate) {
+  if (street) return;
+  prepare();
+  street=walk(plate);
+  plate.classList.add('ready');
+  requestFrame();
+}
+
 const circle = '<svg viewBox="0 0 20 20" aria-hidden="true"><path class="pause-icon" d="M5 3h3.5v14H5zm6.5 0H15v14h-3.5z"/><path class="play-icon" d="M5 2.5 17 10 5 17.5Z"/></svg>';
 let viewer;
 
@@ -237,26 +486,10 @@ function explore(source,start) {
   const release = new AbortController();
   const listen = (node,name,cb,opts={}) => node.addEventListener(name,cb,{...opts,signal:release.signal});
   let width=1,height=1,dpr=1,cx,cy,scale,min,max,current,frame,dirty=true,again=null,gesture=false;
-  let saved=null;
-  const scenes = sheet.map(place=>{
-    const tile=document.querySelector('.hill [data-room="'+place.key+'"]');
-    return {...place,tile};
-  });
-  const invalidate=()=>{
-    dirty=true;
-    requestFrame();
-  };
-  function fetchLayer(room,high) {
-    const dest=high?'fine':'preview';
-    if (!room[dest]) {
-      room[dest+'Loading'] ||= image(room.urls[high?2:0]).then(pic=>room[dest]=pic);
-      room[dest+'Loading'].then(invalidate);
-    }
-    if(high && !room.large) {
-      room.largeLoading ||= image(room.tile.dataset.full).then(pic=>room.large=pic);
-      room.largeLoading.then(invalidate);
-    }
-  }
+  let saved=null,paperReady=false;
+  const invalidate=()=>{dirty=true;requestFrame()};
+  awaken();
+  picture(1620);
   function limit() {
     scale=clamp(scale,min,max);
     const bx=Math.min(width*.45/scale,frame.w/2);
@@ -268,21 +501,17 @@ function explore(source,start) {
   }
   function measure() {
     min=Math.min(width/frame.w,height/frame.h)*(current==='hill'?.97:1.045);
-    max=Math.max(min*3.5,Math.min(1.35,Math.max(width,height)*.0018));
+    max=Math.max(min*4,Math.min(168,Math.max(width,height)*.177));
   }
   function focus(key) {
     current=key;
     field.setAttribute('aria-busy','true');
-    frame=scenes.find(t=>t.key===key)||bounds;
+    frame=places[key] || bounds;
     cx=frame.x+frame.w/2;
     cy=frame.y+frame.h/2;
     measure();
     scale=min;
-    for (const s of scenes) if (key==='hill'||key===s.key) {
-      s.room=roomFor(s.tile);
-      if (!s.room.preview) fetchLayer(s.room,false);
-      s.room.ready.then(invalidate);
-    }
+    window.Meridian?.district(key);
     dialog.setAttribute('aria-label','Explore '+names[key]);
     $('.plate-name').textContent=plates[key][0];
     const touch=matchMedia('(pointer: coarse)').matches;
@@ -338,37 +567,26 @@ function explore(source,start) {
     const refresh=dirty;
     dirty=false;
     const rate=scale*dpr;
-    let complete=true;
+    const x=cx-width*.5/scale,y=cy-height*.5/scale;
+    const detail=current==='hill' ? scale>min*1.08 : current;
+    const args=[rate,x,y,width/scale,height/scale,detail];
+    const xf=[rate,0,0,rate,-x*rate,-y*rate];
     if (refresh) {
       base.resetTransform();
       base.clearRect(0,0,bg.width,bg.height);
+      base.setTransform(...xf);
       base.imageSmoothingQuality='high';
+      paperReady=backdrop(base,...args);
     }
     ctx.resetTransform();
     ctx.clearRect(0,0,fg.width,fg.height);
-    bg.style.opacity = String(clamp((amt-.29)/.54,0,1));
-    for(const s of scenes) {
-      if(current!=='hill' && s.key!==current) continue;
-      const x=(width/2+(s.x-cx)*scale)*dpr;
-      const y=(height/2+(s.y-cy)*scale)*dpr;
-      const w=s.w*rate, h=s.h*rate;
-      if(x>=fg.width || y>=fg.height || x+w<=0 || y+h<=0)continue;
-      const r=s.room;
-      const detail=current===s.key || (w>1060 && scale>min*1.12);
-      if (refresh) {
-        if (detail) fetchLayer(r,true);
-        const page = r.fine || r.preview;
-        if (page) base.drawImage(page,x,y,w,h);
-      }
-      if (!r.paint || !(r.preview || r.fine) || (detail && !(r.fine && r.large))) complete=false;
-      if (!r.paint) continue;
-      ctx.setTransform(w/r.w,0,0,h/r.h,x,y);
-      if (amt<1) sketch(ctx,r,amt);
-      ctx.globalAlpha=clamp((amt-.55)/.45,0,1);
-      r.paint(ctx,clock*tempo,true,w>=340);
-      ctx.globalAlpha=1;
-    }
-    if (refresh) field.setAttribute('aria-busy',String(!complete));
+    ctx.setTransform(...xf);
+    bg.style.opacity=String(clamp((amt-.29)/.54));
+    if (amt<1) sketch(ctx,amt,rate);
+    ctx.globalAlpha=clamp((amt-.51)/.45);
+    const alive=life(ctx,...args);
+    ctx.globalAlpha=1;
+    if (refresh) field.setAttribute('aria-busy',String(!alive || !paperReady));
     return !held || again!==null;
   }
   const exit=()=>{
@@ -378,18 +596,19 @@ function explore(source,start) {
     watch.disconnect();
     for (const c of [bg,fg]) c.width=c.height=1;
     source.focus({preventScroll:true});
-    for (const l of layers) l.dirty=true;
+    street.refresh();
     requestFrame();
   };
   const watch=new ResizeObserver(layout);
-  modal={draw,settle:()=>{again=null}};
+  modal={draw,refresh:invalidate,settle:()=>{again=null}};
   updateControls();
   dialog.showModal();
+  street.refresh();
   listen(dialog,'close',exit);
   listen($('.dismiss'),'click',()=>dialog.close());
   listen($('.visit'),'click',()=>{dialog.close();exit()});
   listen($('.stillness'),'click',()=>pause(!held));
-  listen($('.redraw'),'click',()=>{again=performance.now();invalidate()});
+  listen($('.redraw'),'click',()=>{again=motion.matches?null:performance.now();window.Meridian?.cue('library',.09);invalidate()});
   for(const b of dialog.querySelectorAll('button[data-focus]')) listen(b,'click',()=>focus(b.dataset.focus));
   listen($('.minus'),'click',()=>zoom(1/1.45));
   listen($('.plus'),'click',()=>zoom(1.45));
@@ -452,42 +671,4 @@ function explore(source,start) {
   watch.observe(field);
   invalidate();
   field.focus({preventScroll:true});
-}
-
-export function mount(slot,still) {
-  const plate = slot.closest('.plate');
-  const expand = plate.querySelector('.expand');
-  const control = plate.querySelector('.stillness');
-  const tiles = [...slot.querySelectorAll('.tile')];
-  expand.hidden=control.hidden=false;
-  updateControls();
-  control.addEventListener('click',()=>pause(!held));
-  expand.addEventListener('click',()=>explore(expand,plate.dataset.view));
-  for(const node of tiles) {
-    node.addEventListener('click',e=>{
-      const p=slot.getBoundingClientRect();
-      const target=plate.dataset.view==='hill' && pick((e.clientX-p.x)*bounds.w/p.width,(e.clientY-p.y)*bounds.h/p.height);
-      explore(expand,target?.key || node.dataset.room);
-    });
-    // With reduced motion or Save-Data the complete first pose is enough.
-    // Fetch the rig only if the reader explicitly asks to play or inspect it.
-    const start=async()=>{
-      const room=roomFor(node);
-      const cover=node.querySelector('img');
-      const background=still ? image(room.urls[node.clientWidth*devicePixelRatio>595 ? 1 : 0]) : cover.decode().then(()=>cover);
-      const [,base]=await Promise.all([room.ready,background]);
-      if(still) {
-        base.alt='';
-        cover.replaceWith(base);
-      }
-      if (!room.preview || room.preview.naturalWidth<base.naturalWidth) room.preview=base;
-      const drawIn=!still && !held && getComputedStyle(base).opacity==='0';
-      drawingLayer(node,room,drawIn);
-      node.classList.add('alive');
-    };
-    if(still && held) {
-      node.classList.add('alive');
-      waiting.set(node,start);
-    } else start();
-  }
 }

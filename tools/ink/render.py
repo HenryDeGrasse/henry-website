@@ -1,4 +1,4 @@
-"""Re-render the original rooms. No part of this program runs on the server."""
+"""Draw the city and the four casts. No part of this program runs on the server."""
 import argparse
 import hashlib
 import json
@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent
 ROOMS = ('library', 'observatory', 'garden')
+CASTS = (*ROOMS, 'piazza')
 
 
 def studio(folder, cache):
@@ -39,7 +40,8 @@ def studio(folder, cache):
     for name in ROOMS:
         for file in (f'src/rooms/{name}.blood', f'src/folk_{name}.blood'):
             shutil.copyfile(ROOT / file, folder / file)
-    shutil.copyfile(ROOT / 'folio.blood', folder / 'src/folio.blood')
+    for file in ('meridian.blood', 'folio.blood', 'vista.blood'):
+        shutil.copyfile(ROOT / file, folder / 'src' / file)
 
 
 def main():
@@ -47,7 +49,7 @@ def main():
     parser.add_argument('--blood', default='blood', help='Blood 0.0.26 executable')
     parser.add_argument('--cache', type=Path, help='Reuse checked visual source files here')
     parser.add_argument('--out', type=Path, required=True, help='Directory for web assets')
-    parser.add_argument('--room', action='append', choices=ROOMS, help='By default render all three')
+    parser.add_argument('--cast', action='append', choices=CASTS, help='Rebuild only this cast')
     args = parser.parse_args()
     exe = shutil.which(args.blood)
     if not exe:
@@ -64,10 +66,17 @@ def main():
         studio(city, args.cache or folder / 'cache')
         subprocess.run([exe, 'build', 'city.web', '--emit', 'cdylib', '-o', compiled], cwd=city, check=True)
         subprocess.run([exe, 'build', 'city.folio.main', '-o', pen], cwd=city, check=True)
-        for name in args.room or ROOMS:
+        for name in args.cast or CASTS:
             subprocess.run([pen, name, folder], cwd=city, check=True)
-            subprocess.run([sys.executable, '-B', ROOT / 'pack.py', name, '--root', folder,
+            subprocess.run([sys.executable, '-B', ROOT / 'town.py', name, '--root', folder,
                             '--library', compiled, '--out', results], check=True)
+        if not args.cast:
+            vista = folder / 'vista'
+            subprocess.run([exe, 'build', 'city.vista.main', '-o', vista], cwd=city, check=True)
+            for light in ('day', 'dusk'):
+                subprocess.run([vista, folder, light], cwd=city, check=True)
+            subprocess.run([sys.executable, '-B', ROOT / 'town.py', 'city', '--root', folder,
+                            '--out', results], check=True)
         shutil.copyfile(city / 'LICENSE', results / 'gothic-world-LICENSE.txt')
         args.out.mkdir(parents=True, exist_ok=True)
         for f in results.iterdir():

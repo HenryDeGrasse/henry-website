@@ -1,5 +1,4 @@
 /* The drawing controls load with the art, never with the opening canvas. */
-.tile{cursor:zoom-in;user-select:none;-webkit-user-select:none}
 .plate figcaption{gap:10px;position:relative;z-index:1}
 .plate figcaption:before,.plate figcaption:after{content:"";width:clamp(12px,3.2vw,55px);height:1px;background:var(--rule)}
 .plate figcaption:before{order:1}
@@ -67,11 +66,6 @@
   #folio button{padding:0 3px}
   #folio .motion-tools button{min-width:34px}
   #folio .visit{font-size:11px;letter-spacing:-.03em}
-}
-@media(max-width:350px) and (max-height:610px){
-  .hill figcaption:before,.hill figcaption:after{display:none}
-  .hill figcaption button{min-height:40px}
-  .hill .expand{font-size:12px}
 }
 @media(max-height:550px) and (min-aspect-ratio:6/5){
   #folio .folio-head{grid-template-columns:1fr auto;gap:0;padding-block:0}

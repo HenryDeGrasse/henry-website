@@ -6,6 +6,7 @@ code. The downloaded checkout supplies inert data, never Python imports.
 from html import escape
 from pathlib import Path
 import argparse
+from base64 import b64encode
 import json
 import re
 import shutil
@@ -79,33 +80,34 @@ def place(base, relative, out, allowed):
     return head
 
 
-def illustration(name, caption, *, map_view=False, pins=''):
-    """Nothing from the folio loads until the reader leaves the introduction."""
-    sizes = {'library': 2844, 'observatory': 3132, 'garden': 2745}
-    order = ('observatory', 'library', 'garden') if map_view else (name,)
-    def tile(room):
-        path = '/assets/art/' + room
-        return f'''<span class="tile" data-room="{room}" data-height="{sizes[room]}"
-           data-src="{path}.js" data-full="{path}-cast.webp" data-cast="{path}-small.webp"
-           data-srcset="{path}-640.webp 640w, {path}-1280.webp 1280w, {path}-2976.webp 2976w">
-         <noscript><img src="{path}-still-640.webp" width="640" height="{round(sizes[room]*640/3348)}" alt="" loading="lazy"></noscript>
-       </span>'''
-    return f'''<figure class="plate {name}" data-view="{name}">
-  <div class="painting">
-    <span class="miniature" aria-hidden="true">{''.join(map(tile, order))}</span>
-    {pins}
-  </div>
-  <figcaption>
-    <button type="button" class="stillness" aria-label="Pause animation" title="Pause animation" hidden>
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="pause-icon" d="M5 3h3.5v14H5zm6.5 0H15v14h-3.5z"/><path class="play-icon" d="M5 2.5 17 10 5 17.5Z"/></svg>
-    </button>
-    <span>{caption}</span>
-    <button class="expand" type="button" aria-label="Explore {caption}" aria-haspopup="dialog" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.9"/><path d="m15 15 6 6M10 7v6M7 10h6"/></svg>Explore
-    </button>
-  </figcaption>
-</figure>'''
+def volume(item):
+    """The enhanced reader always has a normal adjacent PDF link."""
+    if not item.get('pdf'):
+        return ''
+    label = escape(item.get('short_title', item['title']), quote=True)
+    path = study_link(item)
+    pdf = checked_name(item['pdf'])
+    title = escape(item['title'], quote=True)
+    return (f'<button class="volume" type="button" aria-haspopup="dialog" hidden '
+            f'aria-label="Open book · {label}" data-study="{path}" data-pdf="{path}{pdf}" '
+            f'data-title="{title}" data-label="{label}">'
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" '
+            'stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>'
+            'Open book</button>')
 
+
+def book_chunks(document):
+    """An inert, same-origin byte string for the on-demand PDF reader.
+    Only a PDF already copied by the public allowlist (or local preview)
+    can be encoded. The regular PDF remains independently linkable.
+    """
+    # The publishing service has a small memory limit. Encode complete
+    # triples so only the last block can have base64 padding.
+    yield b'export default "'
+    with document.open('rb') as f:
+        for part in iter(lambda: f.read(3 * 65536), b''):
+            yield b64encode(part)
+    yield b'";\n'
 
 
 def grouped(studies):
@@ -158,7 +160,7 @@ def study_row(item, *, on_home=False):
     <p class="eyebrow">{escape(item['kind'])}</p>
     <h3>{escape(item['title'])} <span class="arrow" aria-hidden="true">→</span></h3>
     <p>{escape(item.get('teaser', item['summary']))}</p>
-  </a>{pdf}
+  </a><div class="editions">{volume(item)}{pdf}</div>
 </article>'''
 
 
@@ -184,13 +186,16 @@ def example(item, *, on_home=False):
 </div>'''
 
 
-def paper(item, source, out, template, siblings, template_symbols):
+def paper(item, source, out, template, siblings, common):
     base = study_link(item)[1:]
     require(not (out / base).exists(), 'duplicate study')
     links, figures, index = [], [], []
     if item.get('pdf'):
         filename = checked_name(item['pdf'])
         place(source, base + filename, out, {'.pdf'})
+        with (out / base / 'pages.js').open('xb') as output:
+            output.writelines(book_chunks(out / base / filename))
+        links.append(volume(item))
         links.append(f'<a class="button" href="{filename}">Open PDF {LINK_ICON}</a>')
     if item.get('figures'):
         links.append('<a class="text-link" href="#figures">Figures <span aria-hidden="true">↓</span></a>')
@@ -227,7 +232,7 @@ def paper(item, source, out, template, siblings, template_symbols):
                              f'{escape(paper.get("short_title", paper["title"]))}</a>')
         adjacent += '</nav>'
     body = ''.join(f'<p>{escape(p)}</p>' for p in item['body'])
-    html = fill(template, dict(SYMBOLS=template_symbols, TITLE=escape(item['title']), KIND=escape(item['kind']),
+    html = fill(template, dict(**common, TITLE=escape(item['title']), KIND=escape(item['kind']),
         SUMMARY=escape(item['summary']), LINKS=''.join(links), BODY=body,
         FIGURES='\n'.join(figures), COLLECTION=collection, ADJACENT=adjacent,
         EXAMPLE=example(item), VIEWER=('<script src="/assets/reader.js" defer></script>' if figures else '')))
@@ -241,7 +246,7 @@ def library(catalog, read, out, common):
         items = [p for p, _ in members]
         all_items.extend(items)
         for p, base in members:
-            paper(p, base, out, read('study.html'), items, common["SYMBOLS"])
+            paper(p, base, out, read('study.html'), items, common)
         label = escape(name) if name else 'Independent studies'
         identifier = series_anchor(name) if name else 'studies'
         rows = ''.join(study_row(p) for p in items)
@@ -255,6 +260,7 @@ def library(catalog, read, out, common):
     label = escape(lead.get('collection', lead['kind']))
     links = f'<a class="button" href="{url}">Read the study <span aria-hidden="true">→</span></a>'
     if lead.get('pdf'):
+        links += volume(lead)
         links += f'<a class="text-link" href="{url}{checked_name(lead["pdf"])}">PDF {LINK_ICON}</a>'
     if lead.get('figures'):
         links += f'<a class="text-link" href="{url}#figures">Figures ↓</a>'
@@ -268,8 +274,7 @@ def library(catalog, read, out, common):
         additional = f'<div class="related"><h3 class="minor">More research</h3>{next_items}{more}</div>'
     if any(p.get('figures') for p in all_items):
         (out/'assets/reader.js').write_text(read('reader.js'))
-    chapter = fill(read('library.html'), dict(TOPIC=topic, LINKS=links, MORE=additional,
-                   SCENE=illustration('library', 'The Library')))
+    chapter = fill(read('library.html'), dict(TOPIC=topic, LINKS=links, MORE=additional))
     return chapter, escape(lead.get('teaser', lead.get('short_title', 'Papers and figures')))
 
 
@@ -285,7 +290,7 @@ def engineering(projects, pr, read, review):
     patch = (fill(read('bend-note.html'), dict(PULL_REQUEST=pr)) if pr else
              '<h2 id="engineering-title">Software <em>projects</em></h2>')
     return fill(read('observatory.html'), dict(PATCH=patch,
-                SCENE=illustration('observatory', 'The Observatory'), PROJECTS='\n'.join(rows)))
+                PROJECTS='\n'.join(rows)))
 
 
 def render(root, out, *, review=None):
@@ -317,7 +322,7 @@ def render(root, out, *, review=None):
     pr = manifest['compiler'].get('url','') if compiler else ''
     if compiler:
         require(re.fullmatch(r'https://github\.com/bendlang/bend/pull/[0-9]+', pr),'invalid PR')
-    common = dict(SYMBOLS=read('symbols.html'))
+    common = dict(SYMBOLS=read('symbols.html'), SOUND=read('sound.html'))
     chapters, paths, pins = [], [], []
     def destination(target, number, name, caption):
         marker = f'<b aria-hidden="true">{number}</b>'
@@ -333,7 +338,13 @@ def render(root, out, *, review=None):
         destination('engineering', 'II', 'Engineering',
                     'Bend · Which branch runs first?' if compiler else 'Software projects')
     if game:
-        chapters.append(fill(read('garden.html'), dict(SCENE=illustration('garden', 'The Garden'))))
+        # A companion paper is an ordinary approved study. Never construct
+        # a link from a configured ID without finding its visible edition.
+        companion = manifest['game'].get('study')
+        paper = next((p for p, _ in studies if p['id'] == companion and p.get('pdf')), None)
+        link = (f'<a class="text-link" href="{study_link(paper)}#book">Read the paper '
+                f'<span aria-hidden="true">→</span></a>') if paper else ''
+        chapters.append(fill(read('garden.html'), dict(COMPANION=link)))
         destination('garden', 'III', 'Play Backgammon', 'Try one turn or play a full game')
     if not chapters:
         destination('about', '✦', 'About Henry', 'Experience and links')
@@ -341,12 +352,12 @@ def render(root, out, *, review=None):
     scene['figure']['map'] = read('plate.map.txt')
     scene['lattice'] = json.loads(read('lattice.json'))
     scene['colors']['bg'] = '#f6efdf'
-    script = read('engine.js').replace('/*SCORE*/',json.dumps(scene,separators=(',',':'))).replace('/*ORBIT*/',read('orbit.js'))
-    (out/'assets/galaxy.js').write_text(script+'\n'+read('atlas.js')+'\n'+read('interaction.js'))
+    script = read('engine.js').replace('/*SCORE*/',json.dumps(scene,separators=(',',':'))).replace('/*MARKS*/',read('marks.js'))
+    (out/'assets/arrival.js').write_text(script+'\n'+read('atlas.js')+'\n'+read('interaction.js'))
     (out/'assets/style.css').write_text(read('style.css'))
     html = fill(read('page.html'), dict(**common, FALLBACK=plates.fallback(scene),
         CHAPTERS='\n'.join(chapters), PATHS='\n'.join(paths),
-        MAP=illustration('hill', 'Meridian Hill', map_view=True, pins='\n'.join(pins)),
+        MAP=fill(read('city.html'), dict(PINS='\n'.join(pins))),
         RESEARCH_LINK='<a href="#research" data-skip>Research</a>' if catalog else ''))
     (out/'index.html').write_text(html)
     if review is not None:

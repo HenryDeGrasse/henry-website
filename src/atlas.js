@@ -1,66 +1,44 @@
-// The printed index and all its links work without scripting. Only fetch
-// a miniature as its section enters the viewport or a visitor chooses it.
+// Keep art, music, game and papers out of the first page load.
 (() => {
-  const sheet = document.getElementById('work');
-  const home = document.getElementById('home');
-  const sketches = document.querySelectorAll('.miniature');
-  let artist;
-  function illustrate(slot) {
-    if (!slot || slot.dataset.requested) return;
-    slot.dataset.requested = '1';
-    const plan = slot.closest('.hill');
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
-    const tiles = [...slot.querySelectorAll('.tile')];
-    for (const tile of tiles) {
-      const picture = new Image(3348, Number(tile.dataset.height));
-      picture.alt = '';
-      picture.decoding = 'async';
-      picture.addEventListener('load', () => {
-        tile.classList.add('drawn');
-        if (tiles.every(t => t.classList.contains('drawn'))) slot.classList.add('printed');
-      }, {once:true});
-      // The overview and the detailed views use the same drawing coordinates.
-      const width = tile.clientWidth * devicePixelRatio < (plan ? 980 : 595) ? 640 : 1280;
-      picture.src = '/assets/art/' + tile.dataset.room + (still ? '-still-640.webp' : '-' + width + '.webp');
-      tile.append(picture);
-    }
-    if (!artist) {
-      const style = document.createElement('link');
-      style.rel = 'stylesheet';
-      style.href = '/assets/ink.css';
-      document.head.append(style);
-      artist = import('/assets/ink.js');
-    }
-    artist.then(module => module.mount(slot, Boolean(still)));
-  }
-  function showSection(target) {
-    const section = target?.closest('.chapter, #work');
-    if (section) illustrate(section.querySelector('.miniature'));
-  }
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(changes => {
-      for (const change of changes) {
-        if (!change.isIntersecting) continue;
-        const slot = change.target;
-        illustrate(slot);
-        slot.closest('.painting').classList.add('arrived');
-        observer.unobserve(slot);
-      }
+  const sheet=document.getElementById('work');
+  const home=document.getElementById('home');
+  const plate=document.querySelector('.plate');
+  let pending;
+  function illustrate() {
+    if (pending) return pending;
+    const style=document.createElement('link');
+    style.rel='stylesheet';style.href='/assets/ink.css';
+    document.head.append(style);
+    pending=import('/assets/ink.js').then(artist=>{
+      window.Hill.module=artist;
+      artist.mount(plate);
+    }).catch(()=>{
+      // Reading and direct links remain available even in an older webview.
+      const still=new Image();
+      still.src='/assets/art/city-still.webp';
+      still.alt='Meridian Hill';
+      plate.querySelector('.miniature').append(still);
     });
-    for (const slot of sketches) observer.observe(slot);
-  } else {
-    sketches.forEach(illustrate);
+    return pending;
   }
-  const localTarget = hash => document.getElementById(hash.slice(1));
-  document.addEventListener('click', event => {
-    const link = event.target.closest('a[href^="#"]');
-    if (link) showSection(localTarget(link.hash));
-  }, {capture:true});
-  addEventListener('hashchange', () => showSection(localTarget(location.hash)));
-  home.addEventListener('enter-atlas', () => showSection(sheet));
-
-  // Fresh tabs retain the opening. A repeat visit within this tab can start
-  // with the work. Never override a link, a reload or browser history.
+  window.Hill={illustrate,module:null};
+  const observer=new IntersectionObserver(entries=>{
+    if (entries.some(e=>e.isIntersecting && e.intersectionRatio>0)) {
+      illustrate();observer.disconnect();
+    }
+  },{threshold:[0,.01]});
+  observer.observe(plate);
+  const localTarget=hash=>document.getElementById(hash.slice(1));
+  function showSection(section) {
+    if (section?.closest('.walk')) illustrate();
+  }
+  document.addEventListener('click',e=>{
+    const anchor=e.target.closest('a[href^="#"]');
+    if (anchor) showSection(localTarget(anchor.hash));
+  },{capture:true});
+  addEventListener('hashchange',()=>showSection(localTarget(location.hash)));
+  // A fresh visit is a front door. Browsing back or following a deep link
+  // keeps the browser's saved reading position.
   const key = 'visited-map';
   try {
     const visit = performance.getEntriesByType('navigation')[0];
@@ -76,9 +54,10 @@
   function where() {
     frame = 0;
     let next = -1;
+    const horizon=Math.min(innerHeight*.79,Math.max(innerHeight*.35,parseFloat(getComputedStyle(sheet).scrollMarginTop)+66));
     for (let i = 0; i < regions.length; i++) {
       const r = regions[i].getBoundingClientRect();
-      if (r.top <= innerHeight * .35 && r.bottom >= innerHeight * .35) next = i;
+      if (r.top <= horizon && r.bottom >= horizon) next = i;
     }
     if (next < 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 4) next = nav.length - 1;
     if (next >= 0 && !remembered) {

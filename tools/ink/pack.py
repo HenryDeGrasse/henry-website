@@ -7,11 +7,8 @@ See public/assets/art/gothic-world-LICENSE.txt for the drawing toolkit's license
 from ctypes import CDLL, c_char_p, c_float, c_size_t, c_uint32, c_void_p
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 from struct import unpack_from, iter_unpack
-import argparse
 import hashlib
-import json
 import math
 import numpy as np
 from PIL import Image
@@ -247,50 +244,3 @@ class Atlas:
             sheet.paste(pic,pos[i])
         boxes = [[*pos[i],*self.frames[i].size,x,y] for i,x,y in self.boxes]
         return sheet,boxes
-
-
-def plate(root,name,widths,paint,out,scale):
-    base = Image.open(root/(name+'.png')).convert('RGBA')
-    atlas = Atlas(paint,scale)
-    actors = atlas.tracks(wheels(root,name))
-    sheet,boxes = atlas.make()
-    print(name,'sheet',sheet.size,'tracks',len(actors),'unique',len(atlas.frames),'poses',len(boxes),flush=True)
-    if sheet.height>8192:
-        raise ValueError('Adjust the drawing scale before packing')
-    shot = base.copy()
-    start = sorted([seq[:5] for _,seq,_ in actors],key=lambda q:-q[4])
-    for channel in (1,0):
-        for beat in start:
-            ref = beat[channel]
-            if ref<0: continue
-            x,y,w,h,ox,oy = boxes[ref]
-            figure = sheet.crop((x,y,x+w,y+h)).resize((round(w/scale),round(h/scale)),Image.Resampling.LANCZOS)
-            shot.alpha_composite(figure,(round((beat[2]+ox)/8),round((beat[3]+oy)/8)))
-    shot.save(root/(name+'-proof.png'))
-    webp(scaled(shot,640),out/(name+'-still-640.webp'),83)
-    for width in widths:
-        webp(scaled(base,width),out/f'{name}-{width}.webp',88 if width<=1280 else 86)
-    webp(sheet,out/(name+'-cast.webp'),83)
-    small=scaled(sheet,sheet.width//3)
-    small.putalpha(small.getchannel('A').point(lambda x: round(x/17)*17))
-    webp(small,out/(name+'-small.webp'),76)
-    pens=contours((root/(name+'.lines')).read_bytes())
-    data = dict(w=base.width,h=base.height,scale=scale,boxes=boxes,actors=actors,pens=pens)
-    (out/(name+'.js')).write_text('export default '+json.dumps(data,separators=(',',':'))+';\n')
-    print('Sizes (KiB):',[(p.name,round(p.stat().st_size/1024)) for p in sorted(out.glob(name+'*'))],flush=True)
-
-
-if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('name',choices=['library','garden','observatory'])
-    p.add_argument('--root',type=Path,required=True)
-    p.add_argument('--library',type=Path,required=True)
-    p.add_argument('--out',type=Path,required=True)
-    p.add_argument('--scale',type=float,default=.51)
-    args=p.parse_args()
-    args.out.mkdir(parents=True,exist_ok=True)
-    painter=Painter(args.library,(args.root/(args.name+'.cast')).read_bytes())
-    try:
-        plate(args.root,args.name,[640,1280,2976],painter,args.out,args.scale)
-    finally:
-        painter.close()

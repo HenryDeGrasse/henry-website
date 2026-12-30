@@ -11,7 +11,8 @@
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/instrument-serif-latin-400-italic.woff2" crossorigin>
 <link rel="stylesheet" href="/assets/fonts.css">
 <link rel="stylesheet" href="/assets/style.css">
-<script src="/assets/galaxy.js" defer></script>
+<script src="/assets/instruments.js" defer></script>
+<script src="/assets/arrival.js" defer></script>
 </head>
 <body>
 %%SYMBOLS%%
@@ -25,6 +26,7 @@
     %%RESEARCH_LINK%%
     <a href="#about" data-skip>About</a>
     <a class="github" href="https://github.com/HenryDeGrasse" target="_blank" rel="noopener noreferrer">GitHub <svg class="arr" aria-hidden="true"><use href="#out"/></svg></a>
+    %%SOUND%%
   </nav>
 </header>
 <main>
@@ -36,13 +38,14 @@
       </div>
       <canvas id="art" width="1920" height="1080" aria-hidden="true"></canvas>
       <div class="still" aria-hidden="true">%%FALLBACK%%</div>
-      <span class="caret" aria-hidden="true"></span>
+      <svg class="still-rose" aria-hidden="true"><use href="#star"/></svg>
       <div class="cue">
         <a id="enter" href="#work">
-          <span class="desktop">Press <kbd>Space</kbd> to enter</span>
-          <span class="mobile">Tap to enter <svg class="arr" aria-hidden="true"><use href="#down"/></svg></span>
+          <span class="desktop">Press <kbd>Space</kbd> to enter<span class="with-audio">&nbsp;with sound</span></span>
+          <span class="mobile">Tap to enter<span class="with-audio">&nbsp;with sound</span> <svg class="arr" aria-hidden="true"><use href="#down"/></svg></span>
           <span class="direct">View work <svg class="arr" aria-hidden="true"><use href="#down"/></svg></span>
         </a>
+        <button id="alternative" type="button" hidden>Enter silently</button>
       </div>
       <div class="edges">
         <a href="#art-notes" class="credit" data-detail="art-notes"><span aria-hidden="true">i</span> About the art</a>
@@ -50,7 +53,10 @@
       </div>
     </div>
   </section>
-  <section id="work" aria-labelledby="work-title" class="shell">
+  <div class="journey shell">
+  %%MAP%%
+  <div class="walk">
+  <section id="work" aria-labelledby="work-title">
     <div class="atlas">
       <div class="words">
         <p class="eyebrow">ML &amp; AI safety <span aria-hidden="true">✦</span> Engineering</p>
@@ -58,11 +64,10 @@
         <p class="lead">I build software and study how AI systems fail.</p>
       </div>
       <nav class="paths" aria-label="Selected work">%%PATHS%%</nav>
-      %%MAP%%
     </div>
   </section>
   %%CHAPTERS%%
-  <section id="about" class="shell chapter" aria-labelledby="about-title">
+  <section id="about" class="chapter" aria-labelledby="about-title">
     <div class="spread">
      <div class="profile">
        <p class="eyebrow">About me</p>
@@ -84,6 +89,8 @@
      </div>
     </div>
   </section>
+  </div>
+  </div>
 </main>
 <footer class="shell">
   <a href="#work" data-skip><svg class="logo" aria-hidden="true"><use href="#star"/></svg>Back to map</a>
@@ -93,11 +100,11 @@
 <section class="note" id="art-notes" aria-labelledby="art-notes-heading">
   <p class="eyebrow">Interactive study &nbsp; / &nbsp; Canvas</p>
   <h2 id="art-notes-heading">Press <em>Space</em></h2>
-  <p>Michelangelo left a gap between two fingertips. Here, a blinking cursor sits in that space.</p>
+  <p>Michelangelo left a gap between two fingertips. I put a brass compass rose there. Press it and watch where it lands.</p>
   <p>The hand on the left is printed in type. The one on the right is made of dots. Look along the left index finger for the words <strong>LET THERE BE LIGHT</strong>.</p>
-  <p class="howto">Hold Space or press and hold the artwork to keep the galaxy turning. Move the pointer to tilt it. Release to see the projects.</p>
+  <p class="howto">Scroll from the Library up to the Observatory, down to the Garden and back to the square at dusk. Choose Explore to wander on your own.</p>
   <p class="byline">The opening adapts <a href="https://commons.wikimedia.org/wiki/File:Creation_of_Adam_%28Michelangelo%29_Detail.jpg" rel="noopener noreferrer" target="_blank">The Creation of Adam</a> using <a href="https://github.com/0xSero/ascii-art" rel="noopener noreferrer" target="_blank">0xSero’s ASCII engine</a>.</p>
-  <p class="byline">The world beyond the opening is drawn in Blood. The rooms, people and moving parts use Kevin Ngo’s drawing tools from <a href="https://github.com/kevintngo/gothic-world" rel="noopener noreferrer" target="_blank">Gothic World</a>. The animation plays here on Canvas.</p>
+  <p class="byline">Meridian Hill is drawn in Blood with Kevin Ngo’s tools from <a href="https://github.com/kevintngo/gothic-world" rel="noopener noreferrer" target="_blank">Gothic World</a>. The city, people and moving parts play back on Canvas. The original music and sound effects were made with OpenAI Sound.</p>
 </section>
 </div>
 <dialog id="detail">

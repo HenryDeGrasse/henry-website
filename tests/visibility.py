@@ -1,5 +1,6 @@
 """Exercise allowlisting, invalid sources, visibility revocation and atomic input checks."""
 import copy,itertools,json,shutil,sys,unittest
+from base64 import b64encode
 from pathlib import Path
 from tempfile import TemporaryDirectory
 root=Path(__file__).resolve().parents[1]
@@ -38,6 +39,8 @@ class Policy(unittest.TestCase):
                 self.assertEqual('backgammon' in index.lower(),a=='public')
                 self.assertEqual('bendlang' in index,b=='public')
                 self.assertEqual('research/supportops/supportops.pdf' in files,c=='public')
+                self.assertEqual('research/supportops/pages.js' in files,c=='public')
+                self.assertEqual('data-study="/research/supportops/"' in index,c=='public')
                 self.assertEqual('supportops' in index.lower(),c=='public')
                 self.assertNotIn('uncatalogued.txt',files)
                 self.assertNotIn('non-public text',index)
@@ -72,7 +75,7 @@ class Policy(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'file allowlist'):verify(self.site,self.manifest)
 
     def test_bad_illustration(self):
-        target=self.path/'public/assets/art/garden-1280.webp'
+        target=self.path/'public/assets/art/city-1620.webp'
         target.write_bytes(target.read_bytes()[:-4])
         with self.assertRaisesRegex(ValueError,'WebP'):self.publish()
 
@@ -90,8 +93,34 @@ class Policy(unittest.TestCase):
     def test_bad_candidate_in_srcset(self):
         self.publish()
         path=self.site/'index.html'
-        path.write_text(path.read_text().replace('library-1280.webp 1280w','absent.webp 1024w'))
+        path.write_text(path.read_text().replace('<img src=', '<img srcset="absent.webp 1024w" src=', 1))
         with self.assertRaisesRegex(ValueError,'broken link'):verify(self.site,self.manifest)
+
+    def test_stale_book(self):
+        self.publish()
+        path=self.site/'research/supportops/pages.js'
+        path.write_text('export default "old";')
+        with self.assertRaisesRegex(ValueError,'book differs'):verify(self.site,self.manifest)
+
+    def test_large_book_and_trailing_script(self):
+        source=self.path/'public/research/supportops/supportops.pdf'
+        # A length crossing several chunks with padding at the very end.
+        data=b'%PDF-1.6\n'+bytes(3*65536*3+1)+b'\n%%EOF\n'
+        source.write_bytes(data)
+        self.publish()
+        module=self.site/'research/supportops/pages.js'
+        self.assertEqual(module.read_bytes(), b'export default "'+b64encode(data)+b'";\n')
+        with module.open('ab') as f:
+            f.write(b'void 0;')
+        with self.assertRaisesRegex(ValueError,'book differs'):verify(self.site,self.manifest)
+
+    def test_mandatory_motion_assets(self):
+        self.manifest['site']['files'].remove('assets/art/piazza-small.webp')
+        with self.assertRaisesRegex(ValueError,'incomplete town'):self.publish()
+
+    def test_pinned_reader(self):
+        (self.path/'public/assets/pdf/worker.js').write_text('unreviewed')
+        with self.assertRaisesRegex(ValueError,'altered reader'):self.publish()
 
     def sample(self, key, number):
         # Use only the existing published study and its assets as a fixture.
@@ -102,6 +131,22 @@ class Policy(unittest.TestCase):
         folder=self.path/'public/research'
         shutil.copytree(folder/'supportops',folder/key)
         return item
+
+    def test_companion_book_requires_a_visible_pdf_and_game(self):
+        item = self.sample('companion',1)
+        self.manifest['papers'].append(item)
+        self.manifest['game']['study']=item['id']
+        link = 'href="/research/companion/#book"'
+        for game,paper,pdf in itertools.product([False,True],repeat=3):
+            self.manifest['game']['visibility']='public' if game else 'private'
+            item['visibility']='public' if paper else 'private'
+            if pdf:
+                item['pdf']='supportops.pdf'
+            else:
+                item.pop('pdf',None)
+            files=self.publish()
+            self.assertEqual(link in (self.site/'index.html').read_text(), game and paper and pdf)
+            self.assertEqual('research/companion/pages.js' in files, paper and pdf)
 
     def test_partial_then_whole_collection(self):
         first=self.sample('measure',1)

@@ -9,6 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="/assets/star.svg">
 <link rel="stylesheet" href="/assets/fonts.css">
 <link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/instruments.js" defer></script>
 %%VIEWER%%
 </head>
 <body class="reader">
@@ -16,16 +17,16 @@
 <a class="skip" href="#study">Skip to study</a>
 <header class="topbar">
   <a class="brand" href="/#work"><svg class="logo" aria-hidden="true"><use href="#star"/></svg>Henry deGrasse</a>
-  <nav aria-label="Primary"><a href="/research/">All research</a><a href="/#work">Work</a></nav>
+  <nav aria-label="Primary"><a href="/research/">All research</a><a href="/#work">Work</a>%%SOUND%%</nav>
 </header>
-<main class="study" id="study">
+<main class="study" id="study" tabindex="-1">
   <article>
     <header>
       %%COLLECTION%%
       <p class="eyebrow">%%KIND%%</p>
       <h1>%%TITLE%%</h1>
       <p class="lede">%%SUMMARY%%</p>
-      <nav class="actions" aria-label="Study resources">%%LINKS%%</nav>
+      <nav class="actions" id="book" aria-label="Study resources">%%LINKS%%</nav>
     </header>
     %%EXAMPLE%%
     <div class="prose">%%BODY%%</div>

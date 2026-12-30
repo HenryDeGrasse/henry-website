@@ -1,18 +1,24 @@
 # Henry deGrasse · Meridian Hill
 
-A static portfolio for ML research and software engineering. The hand study becomes a galaxy and settles into the heading. Hold Space to keep it spinning, or use a tap, the Work link, a swipe or Escape. Reduced motion goes straight to the work. Without JavaScript the page keeps the illustration, project notes, research and links.
+A static portfolio for ML research and software engineering. Press the brass compass between the fingertips or press Space. Letters leave the hands, trace the streets and settle into the heading. The sound option plays a short original score and quiet effects. **Enter silently** remembers your choice. You can turn the sound on or off in the header or book. Opening a URL never starts audio.
 
 [Website](https://henrydegrasse.xyz/) · [Research](https://henrydegrasse.xyz/research/) · [Play Backgammon](https://henrydegrasse.xyz/play/)
 
 ## Explore Meridian Hill
 
-Use the [work map](https://henrydegrasse.xyz/#work) or the numbered links to reach the same sections. A direct link to a section, figure or game skips the opening. A repeat visit in the same tab starts at the map. The footer returns to the opening.
+Scroll, swipe or choose [Work](https://henrydegrasse.xyz/#work) to bypass the opening. Escape skips the animation in progress. A direct link to a section, figure, paper or game skips the opening. A repeat visit in the same tab starts at the map. The footer returns to the hands.
 
-Select a drawing or **Explore** to see the miniature up close. Click, pinch or use + and − to zoom. Drag or use the arrow keys to move. Press 0 to fit and Escape to go back. The pause button stops every room. **Draw again** replays the pen strokes. The numbers and text links still go directly to the work.
+As you scroll, the view moves from the piazza to the Library, the Observatory and the Garden. It pulls back at dusk. The numbers in the drawing and the adjacent text links take you directly to each section. **Explore** opens a larger view. Click, pinch or use + and − to zoom. Drag or use the arrow keys to move. Press 0 to fit and Escape to go back. Pause freezes the view at each stop. **Draw again** replays the pen strokes.
 
-- In the Library, check a saved transaction. The research index leads to HTML studies, individual figures and PDFs. A figure has its own anchor, a full-size original, and an optional zoom viewer. Use the arrows to pan, + and − to zoom, 0 to fit, and Escape to close.
+- In the Library, check a saved transaction. Tap the drawn book to [open the research note](https://henrydegrasse.xyz/research/supportops/#book). Each study has a plain HTML view, and each figure has its own link, full-size original and zoom controls.
 - In the Observatory, swap the order of two branching rules and compare the results.
 - In the Garden, [try one opening turn](https://henrydegrasse.xyz/play/#opening) or [play a full game](https://henrydegrasse.xyz/play/). The rule-based opponent runs in the browser. Change the camera, select a checker and destination, drag, or use the legal-move controls. An unfinished game can resume in the current tab.
+
+## Read a paper
+
+Choose **Open book** on the map, research index or study. The reader binds the actual PDF into a two-page spread on wide screens and shows one page at a time on phones. In a longer volume, swipe horizontally, use the arrows or enter a page number. Tap a page to enlarge it. Use + and − to change the scale, 0 to fit and Escape to close. **Study** returns to the HTML and **PDF** opens the original file.
+
+The operating system’s reduced motion setting skips the entrance, camera travel and page turns. With JavaScript off, a complete still illustration, project links, HTML studies, PDFs and individual figures remain available.
 
 ## Run locally
 
@@ -28,7 +34,7 @@ Open [the local site](http://127.0.0.1:8787/). The project uses root-relative UR
 
 ## Ship an update
 
-This branch, `portfolio`, is the release source. Changes to the original website on `master` have no effect here. The server checks the public branch every five minutes, rebuilds static assets from one commit and switches the site after validation. The server has its own trusted copy of the renderer and verifier. Changing those Python files or the illustration generator requires a separate runtime update.
+This branch, `portfolio`, is the release source. Changes to the original website on `master` have no effect here. The server checks the public branch every five minutes, rebuilds static assets from one commit and switches the site after validation. The server has its own trusted copy of the renderer and verifier. Changes to those Python files require a separate runtime update. Blood runs only on the artist’s machine.
 
 1. Edit the templates, CSS, JS or manifest. Keep only material already cleared for public distribution in Git.
 2. Run the build and checks, then inspect the result. For a study, add a directory under `public/research/<id>/` with its final PDF and PNG figures. List each file under a `public` paper in `manifest.json`. A study can have just figures. For the standalone browser game, update `public/play/` and the explicit game file list.
@@ -42,7 +48,11 @@ Keep one stable lower-case ID per study. Use the existing entry in `manifest.jso
 
 The first visible group leads the homepage. Optional `collection` and positive integer `sequence` fields place related studies together in reading order. Only visible items contribute to navigation and previous/next links. Use `short_title` (up to 45 characters) and `teaser` (up to 78) for the homepage. An optional `example` object takes `question`, `answer` and a one-based `figure` number. The answer can be expanded before following the evidence link. Figure links use `/research/<id>/#figure-1` and so on. Keep figure order stable across revisions.
 
-The hero does not request the map, room illustrations, charts, paper files, game or reader code on first load. The no-script layout uses the smallest prints. Keep only local scripts and images. There are no third-party fonts or runtime packages.
+Adding a PDF also creates the book and its direct link at `/research/<id>/#book`. No separate page images are needed. The build encodes the approved file as a same-origin module for PDF.js and verifies byte equality with the downloadable PDF. This lets the reader work with the site’s restrictive network policy. The viewer and worker load on demand. Figures-only entries have no book.
+
+For a companion paper, set the optional `game.study` field to the ID of a released study. **Read the paper** appears beside the game only when the game and that study are public and the study has a PDF. Removing either entry from the visible set also removes the link.
+
+The opener does not request the city, charts, papers, game, audio or PDF renderer. All assets and fonts are self-hosted.
 
 ## Verify
 
@@ -54,6 +64,7 @@ python3 -m venv .venv
 .venv/bin/python -m playwright install chromium webkit
 .venv/bin/python tests/browser.py http://127.0.0.1:8787/
 .venv/bin/python tests/ink.py http://127.0.0.1:8787/
+.venv/bin/python tests/book.py http://127.0.0.1:8787/
 .venv/bin/python tests/game/browser.py
 .venv/bin/python tests/game/opening.py
 .venv/bin/python tests/game/walkthrough.py
@@ -68,6 +79,8 @@ The site suite checks keyboard focus, timing, touch, scrolling, reduced motion, 
 - The artwork uses a [detail of Michelangelo’s The Creation of Adam](https://commons.wikimedia.org/wiki/File:Creation_of_Adam_%28Michelangelo%29_Detail.jpg). The glyph grids and adapted drawing engine come from [0xSero/ascii-art](https://github.com/0xSero/ascii-art/tree/6ef99526ebe0d9240fe674cf9a037e53c7a446c0). See the [MIT notice](src/engine-LICENSE.txt).
 - The Library, Observatory and Water Garden are built in Blood using Kevin Ngo’s [Gothic World](https://github.com/kevintngo/gothic-world) tools. See the [scene code and rendering notes](tools/ink/) and [MIT license](public/assets/art/gothic-world-LICENSE.txt). The game draws its own perspective board and pieces on Canvas.
 - Instrument Serif, Manrope and JetBrains Mono are bundled under their respective SIL Open Font Licenses. See [the font directory](public/assets/fonts).
+- Original music and effects were made with OpenAI Sound. The player loads the short score once per entrance and pauses it while the tab is hidden.
+- [Mozilla PDF.js](https://github.com/mozilla/pdf.js) is bundled under the [Apache 2.0 license](public/assets/pdf/LICENSE.txt). The two unmodified files from `pdfjs-dist@6.5.438` are `legacy/build/pdf.min.mjs` and `legacy/build/pdf.worker.min.mjs`, installed as `core.js` and `worker.js` respectively. Verify the package integrity before updating and recheck the file pins in `verify.py`.
 
 
 ### Rebuild the SupportOps note

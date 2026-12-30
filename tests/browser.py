@@ -68,7 +68,7 @@ def snap(pg,name,full=False):
     if args.no_screenshots:
         return
     # An async decode may be one frame behind the decoded dimensions in WebKit.
-    if not name.startswith('fallback-') and name not in ('galaxy','assembling','upright','failed'):
+    if not name.startswith('fallback-') and name not in ('compass','assembling','upright','failed'):
         pg.evaluate("""async () => {
           const visible = [...document.images].filter(i => {
             const r=i.getBoundingClientRect()
@@ -90,7 +90,7 @@ def wait_for(pg, condition, timeout=11):
 
 def finish(pg):
     wait_for(pg,"location.hash==='#work' && !document.body.classList.contains('flying')")
-    check(pg.evaluate("Math.abs(document.querySelector('#work').getBoundingClientRect().top)<2"),'work at top')
+    check(pg.evaluate("Math.abs(document.querySelector('#work').getBoundingClientRect().top-parseFloat(getComputedStyle(document.querySelector('#work')).scrollMarginTop))<2"),'work at top')
     check(pg.evaluate('document.activeElement.id==="work-title"'),'work heading focused')
 
 def home(pg):
@@ -104,11 +104,12 @@ def in_motion(pg):
 def main():
     global current
     pg=current=open_page()
-    check(pg.evaluate("markCount===4859 && document.body.classList.contains('lit')"),'full hand scene')
+    check(pg.evaluate("document.getElementById('art').dataset.marks==='4859' && document.body.classList.contains('lit')"),'full hand scene')
     check(pg.evaluate("""document.fonts.check('110px "Instrument Serif"') && document.fonts.check('italic 110px "Instrument Serif"')"""),'heading fonts')
     snap(pg,'opener')
     pg.keyboard.press('Space')
-    wait_for(pg,'window.field.morph>0 && field.morph<1')
+    check(in_motion(pg),'Space starts the compass')
+    wait_for(pg,'!!window.Hill?.module?.pointOnDrawing(.5)')
     wait_for(pg,"document.body.classList.contains('landing')")
     finish(pg)
     # Measure a second standalone run, excluding page load, rounding and final cleanup.
@@ -132,7 +133,9 @@ def main():
         pg.locator(f'.path[href="#{key}"]').press('Enter')
         wait_for(pg,f"location.hash==='#{key}'")
         check(pg.locator('#'+key).evaluate("el=>el.getBoundingClientRect().top>=document.querySelector('header').offsetHeight-2"),key+' clears header')
-        wait_for(pg, f"document.querySelector('#{key} .painting img')?.naturalWidth>0")
+        view={'research':'library','engineering':'observatory','garden':'garden'}[key]
+        wait_for(pg, f"document.querySelector('.plate').dataset.view==='{view}'")
+        pg.wait_for_timeout(760)
         if key=='research' and pg.locator('#supportops summary').count():
             pg.locator('#supportops summary').press('Enter')
             check(pg.locator('#supportops details[open] a').is_visible(),'inspect the refund record')
@@ -144,12 +147,12 @@ def main():
             pg.locator('[value="original"]').check()
             check(pg.locator('.outcome .original').is_visible(),'restore original branch priority')
         if key=='garden':
-            check(pg.locator('#garden .actions a').count()==2,'exercise and full-game paths')
+            check(pg.locator('#garden .actions a[href^="/play/"]').count()==2,'exercise and full-game paths')
         snap(pg,key+'-room')
         pg.locator('.topbar a[href="#work"]').last.click()
         finish(pg)
     loaded(pg)
-    check(pg.evaluate("Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)"),'all miniature plates decoded')
+    check(pg.locator('.painting[aria-busy=false]').count()==1,'continuous city and its cast decoded')
     home(pg)
     pg.locator('.credit').click()
     pg.locator('dialog[open] #art-notes').wait_for()
@@ -165,13 +168,12 @@ def main():
     wait_for(pg,"document.querySelector('.cases #art-notes')!==null")
     check(pg.evaluate("document.activeElement.id==='enter' && scrollY<8"),'respect focus after rapid dialog close')
     pg.keyboard.down('Space')
-    wait_for(pg,'field.spin>.6')
+    pg.wait_for_timeout(865)
+    check(in_motion(pg),'holding the key does not skip the press')
+    snap(pg,'compass')
     pg.mouse.move(1198,711)
-    wait_for(pg,'field.x>.3&&field.y>.2')
-    check(pg.evaluate('field.morph===0'),'hold and steer orbit')
-    snap(pg,'galaxy')
     pg.keyboard.up('Space')
-    wait_for(pg,'field.morph>.8')
+    pg.wait_for_timeout(1300)
     snap(pg,'assembling')
     finish(pg)
     home(pg)
@@ -215,8 +217,8 @@ def main():
     check(pg.locator('#enter .mobile').is_visible(),'touch control')
     snap(pg,'phone')
     pg.touchscreen.tap(198,422)
-    wait_for(pg,'window.field.spin>.05')
-    check(pg.evaluate('field.portrait>.95'),'portrait orbit')
+    pg.wait_for_timeout(1740)
+    check(in_motion(pg) and pg.evaluate('innerHeight>innerWidth'),'upright arrival')
     snap(pg,'upright')
     finish(pg)
     snap(pg,'phone-work')
@@ -298,7 +300,7 @@ def main():
            go.bottom<=hero.bottom,go.right<innerWidth,credit.top>go.bottom||credit.right<go.left]}""")
         check(all(checks),f'opener geometry {w}x{h} {checks}')
         pg.locator('nav a[href="#work"]').click()
-        wait_for(pg,"document.querySelector('.hill img')?.naturalWidth>0")
+        wait_for(pg,"!!document.querySelector('.painting[aria-busy=false]')")
         check(pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),'no map overflow')
         if w in (320,375,390,430,768,844,1024,1366,1920):
             check(pg.evaluate("document.querySelector('.paths').getBoundingClientRect().bottom<=innerHeight+1"),f'all paths in view {w}x{h}')
@@ -306,11 +308,11 @@ def main():
         loaded(pg)
         pg.close()
     check(not any('/play/' in p or '/research/' in p or p.endswith(('.pdf','.png')) for p in evidence['landing_requests']), 'no lazy-route payloads on landing')
-    check(not any('/assets/art/' in p or 'reader.js' in p for p in evidence['landing_requests']), 'map waits for intent across viewports')
-    check(all(p.endswith('-640.webp') for p in evidence['fallback_requests'] if '/art/' in p), 'bounded illustrated no-JS fallback')
+    check(not any('/assets/art/' in p or '/assets/pdf/' in p or '/assets/sound/' in p or 'book.js' in p or 'reader.js' in p for p in evidence['landing_requests']), 'map waits for intent across viewports')
+    check(all(p.endswith('city-still.webp') for p in evidence['fallback_requests'] if '/art/' in p), 'bounded illustrated no-JS fallback')
     pg=current=open_page()
     requests=pg.evaluate("performance.getEntriesByType('resource').map(e=>e.name)")
-    check(not any('/assets/art/' in p or 'reader.js' in p for p in requests), 'no plates or reader on fresh opening')
+    check(not any('/assets/art/' in p or '/assets/pdf/' in p or '/assets/sound/' in p or 'book.js' in p or 'reader.js' in p for p in requests), 'no plates or reader on fresh opening')
     pg.locator('.topbar nav a[href="#work"]').click()
     finish(pg)
     wait_for(pg,"sessionStorage.getItem('visited-map')==='yes'")

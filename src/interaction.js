@@ -65,54 +65,21 @@
     body.classList.add('lit');
   }catch(error){console.warn('Static artwork selected.',error);return}
 
-  const f=scene.field,point={x:0,y:0};
-  const down=new Set();
-  let active=false,landing=false,raf=0,started=0,last=0,closing=0;
-  let hoverFrame=0,near=0,holdTimer=0,clearTimer=0,resizeFrame=0;
-  const approach=1630,pause=240,resolve=1000;
-
-  function destinations(){
-    // Measure both live font runs and their baselines. Text may have
-    // different metrics on phones or after the browser changes text size.
-    const rect=title.getBoundingClientRect(),box=work.getBoundingClientRect();
-    const dim=canvas.getBoundingClientRect(),sc=scene.pixelScale();
-    const c=document.createElement('canvas'),k=c.getContext('2d',{willReadFrequently:true});
-    const oversample=2;
-    c.width=Math.ceil((rect.width+28)*oversample);
-    c.height=Math.ceil((rect.height+18)*oversample);
-    k.scale(oversample,oversample);k.fillStyle='#fff';k.textBaseline='alphabetic';
-    for(const run of title.querySelectorAll('span,em')) {
-      const st=getComputedStyle(run);
-      const baseline=run.querySelector('.baseline').getBoundingClientRect().top;
-      const box=run.getBoundingClientRect();
-      k.fillStyle=run.tagName==='EM'?'#f00':'#00f';
-      k.font=st.fontStyle+' '+st.fontWeight+' '+st.fontSize+' '+st.fontFamily;
-      if('letterSpacing' in k)k.letterSpacing=st.letterSpacing;
-      k.fillText(run.textContent,box.left-rect.left+14,baseline-rect.top+8);
-    }
-    const mask=k.getImageData(0,0,c.width,c.height).data,ink=[];
-    for(let i=3;i<mask.length;i+=4)if(mask[i]>105)ink.push((i-3)/4);
-    if(!ink.length)throw new Error('Empty type mask');
-    const n=window.markCount;
-    f.dotRadius=Math.max(.45,.69*Math.sqrt(ink.length/n)/oversample/sc);
-    f.targets=Array.from({length:n},(_,i)=>{
-      // A low-discrepancy sequence spreads neighbouring stars across the word.
-      const h=(i*.6180339887498949+.2189)%1,idx=ink[Math.floor(ink.length*h)];
-      const x=(idx%c.width+.5)/oversample+rect.left-14-dim.width/2;
-      const y=(Math.floor(idx/c.width)+.5)/oversample+rect.top-box.top-8-dim.height/2;
-      const delay=.143*clamp(.5+x/(.6*dim.width))+.065*((i*.754877666)%1);
-      return {x:x/sc,y:y/sc,delay,warm:mask[idx*4]>128};
-    });
-  }
+  const alternative=$('#alternative');
+  let active=false,landing=false,raf=0,started=0;
+  let hoverFrame=0,near=0,approach=0,holdTimer=0,clearTimer=0,resizeFrame=0;
+  const duration=2860;
   function clear(){
-    cancelAnimationFrame(raf); cancelAnimationFrame(hoverFrame);
-    clearTimeout(holdTimer); clearTimeout(clearTimer);down.clear();
-    active=landing=false;near=f.attract=point.x=point.y=f.x=f.y=f.spin=f.morph=0;
-    body.classList.remove('flying','landing','night');
-    scene.measure();scene.paint(0);
+    cancelAnimationFrame(raf);cancelAnimationFrame(hoverFrame);
+    clearTimeout(holdTimer);clearTimeout(clearTimer);
+    active=landing=false;near=approach=0;
+    body.classList.remove('flying','landing');
+    scene.measure();scene.paint();
   }
   function navigateToWork(){
-    if(location.hash!=='#work')location.hash='work';
+    window.Hill.illustrate();
+    // Fragment navigation can move focus a second time in WebKit.
+    if(location.hash!=='#work')history.pushState(history.state,'','#work');
     work.scrollIntoView({block:'start',behavior:'instant'});
     title.focus({preventScroll:true});header();
   }
@@ -120,73 +87,62 @@
     clear();navigateToWork();
   }
   function land(){
-    landing=true;down.clear();body.classList.add('landing');
+    landing=true;
+    body.classList.add('landing');
     navigateToWork();
-    clearTimer=setTimeout(clear,610);
+    clearTimer=setTimeout(clear,430);
   }
   function run(ms){
-    if(!active||landing)return;
-    const time=ms-started,dt=Math.min(110,Math.max(0,ms-last));last=ms;
-    const ease=1-Math.exp(-dt*.005);
-    f.x+=ease*(point.x-f.x);f.y+=ease*(point.y-f.y);
-    const u=clamp(time/approach);
-    const t=.79+3.69*(u+u*u-u*u*u);
-    f.spin=Math.max(0,time-approach)*.001;
-    if(!closing&&time>approach+pause&&!down.size)closing=ms;
-    f.morph=closing?clamp((ms-closing)/resolve):0;
-    scene.paint(t);
-    body.classList.toggle('night',f.night);
-    if(f.morph===1){land();return}
+    if (!active || landing) return;
+    const time=Math.max(0,ms-started);
+    scene.paint(Math.min(time,duration));
+    if(time>=duration){land();return}
     raf=requestAnimationFrame(run);
   }
-  function begin(key) {
-    if(dlg.open||landing)return;
-    if(reduce.matches||(!active&&scrollY>8)){skip();return}
-    if(key!=null)down.add(key);
-    if(active)return;
-    $('#home').dispatchEvent(new Event('enter-atlas'));
+  function begin(sound=!reduce.matches && window.Meridian.preferSound()){
+    if(active||document.querySelector('dialog[open]'))return;
+    if(scrollY>8){skip();return}
+    if(!reduce.matches)window.Meridian.arrival(sound);
+    window.Hill.illustrate();
+    if(reduce.matches){skip();return}
     active=true;
     cancelAnimationFrame(hoverFrame);
     body.classList.add('flying');
-    try{scene.measure();destinations()}catch{skip();return}
-    started=last=performance.now();closing=0;
+    try{scene.measure();scene.aim()}catch{skip();return}
+    started=performance.now();
     raf=requestAnimationFrame(run);
   }
-  function directInput(e){return e.ctrlKey||e.shiftKey||e.metaKey||e.altKey}
+  function modified(e){return e.ctrlKey||e.shiftKey||e.metaKey||e.altKey}
   addEventListener('keydown',e=>{
-    if(active&&!landing&&e.key==='Tab'){
+    if(document.querySelector('dialog[open]')||modified(e))return;
+    if(active&&!landing&&(e.key==='Tab'||e.key==='Escape')){
       e.preventDefault();skip();return;
     }
-    if(dlg.open||directInput(e))return;
-    if(active&&e.key==='Escape'){e.preventDefault();skip();return}
     if(e.code!=='Space'||(!active&&(scrollY>8||![body,document.documentElement,enter].includes(e.target))))return;
-    e.preventDefault();if(!e.repeat)begin('space');
+    e.preventDefault();
+    if(!e.repeat)begin();
   });
-  addEventListener('keyup',e=>{if(e.code==='Space')down.delete('space')});
-  enter.addEventListener('click',e=>{if(!directInput(e)){e.preventDefault();if(!active)begin()}});
-  for(const target of [canvas,enter]) {
-    target.addEventListener('pointerdown',e=>{
-      if(e.button!==0||!e.isPrimary||directInput(e))return;
-      if(e.pointerType==='touch'){
-        // A swipe through the artwork must always retain ordinary page scrolling.
-        clearTimeout(holdTimer);holdTimer=setTimeout(()=>begin(e.pointerId),300);
-      } else {
-        e.preventDefault();begin(e.pointerId);
-      }
-    });
-  }
-  canvas.addEventListener('click',e=>{if(!active&&!directInput(e))begin()});
-  for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>{
-    clearTimeout(holdTimer);down.delete(e.pointerId);
+  enter.addEventListener('click',e=>{if(!modified(e)){e.preventDefault();begin()}});
+  alternative.addEventListener('click',()=>begin(!window.Meridian.preferSound()));
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||modified(e)||active)return;
+    if(e.pointerType==='touch'){
+      // A swipe through the artwork must always retain ordinary page scrolling.
+      clearTimeout(holdTimer);
+      holdTimer=setTimeout(()=>{if(scrollY<8)begin()},350);
+    } else {
+      e.preventDefault();begin();
+    }
   });
-  addEventListener('blur',()=>{clearTimeout(holdTimer);down.clear()});
+  canvas.addEventListener('click',e=>{if(!active&&!modified(e))begin()});
+  for(const ev of ['pointerup','pointercancel','blur'])addEventListener(ev,()=>clearTimeout(holdTimer));
   function hover(){
     hoverFrame=0;
     if(active||reduce.matches||scrollY>8)return;
-    f.attract+=(near-f.attract)*.18;
-    if(Math.abs(near-f.attract)<.009)f.attract=near;
-    scene.paint(0);
-    if(f.attract!==near)hoverFrame=requestAnimationFrame(hover);
+    approach+=(near-approach)*.18;
+    if(Math.abs(near-approach)<.009)approach=near;
+    scene.paint(0,approach);
+    if(approach!==near)hoverFrame=requestAnimationFrame(hover);
   }
   function attract(v){
     if(v===near||active||reduce.matches)return;
@@ -197,18 +153,17 @@
   addEventListener('pointermove',e=>{
     if(!active&&e.pointerType!=='touch') {
       const d=Math.hypot(e.clientX-innerWidth*.5,e.clientY-canvas.clientHeight*.54);
-      attract(e.target===canvas ? .55*clamp(1-d/(innerWidth*.18)) : 0);
-    } else if(active){
-      point.x=clamp(e.clientX/innerWidth)*2-1;point.y=clamp(e.clientY/innerHeight)*2-1;
+      attract(e.target===canvas ? .51*clamp(1-d/(innerWidth*.18)) : 0);
     }
   },{passive:true});
   for(const a of document.querySelectorAll('[data-home],[data-skip]')){
     a.addEventListener('click',e=>{
-      if(directInput(e))return;
+      if(modified(e))return;
       if(active)clear();
       if(a.hasAttribute('data-home')){
         e.preventDefault();
-        if(location.hash!=='#home')location.hash='home';
+        if(location.hash!=='#home')history.pushState(history.state,'','#home');
+        window.Meridian.silence();
         scrollTo({top:0,behavior:'instant'});
         enter.focus({preventScroll:true});header();
       }
@@ -225,11 +180,11 @@
     cancelAnimationFrame(resizeFrame);
     resizeFrame=requestAnimationFrame(()=>{
       scene.measure();
-      if(active&&!landing)destinations();
-      else if(!active)scene.paint(0);
+      if(active&&!landing)scene.aim();
+      else if(!active)scene.paint();
     });
   });
-  if(document.fonts)document.fonts.ready.then(()=>{if(!active)scene.paint(0);else if(!landing)destinations()});
+  document.fonts?.ready.then(()=>{if(!active)scene.paint();else if(!landing)scene.aim()});
   reduce.addEventListener('change',()=>{if(active)skip();else clear()});
   addEventListener('pagehide',clear);
 })();

@@ -1,0 +1,43 @@
+/// Offline illustration of the connected city.
+namespace city.vista
+
+pub fn main() fails { std.sys.IoError, image.Error } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let args = std.os.args()
+        let out = args[0]
+        let draft = args.len() > 1 && args[1] == "draft"
+        let late = args.len() > 1 && args[1] == "dusk"
+        let name = if late { "dusk" } else { "meridian" }
+        let ppm = if draft { 23f32 } else if late { 33f32 } else { 60f32 }
+        let room = city.meridian_world()
+        room.ghosts = city.folio.shadows()
+        if late {
+            room.day.skylight = city.v3(0.08, 0.11, 0.32)
+            room.day.sunlight = city.v3(0.98, 0.41, 0.15)
+            room.day.sun = city.v3(-0.90, 0.211, 0.379)
+            room.tint = city.Tint { shade: city.v3(0.72, 0.51, 0.24), deep: city.v3(0.69, 0.71, 0.34), rich: 0.92, lamp: 1.55 }
+            for i in 0..room.day.lamps.len() { room.day.lamps[i].power = room.day.lamps[i].power * 4.0 }
+        }
+        let lamps = ""
+        for l in room.day.lamps {
+            let p = room.frame(1.0).sheet(l.p)
+            lamps = "${lamps}${p.x} ${p.y} ${l.power}\n"
+        }
+        std.sys.Fs.write("$out/$name.lamps", std.bytes.of_str(lamps))?
+        std.sys.Stdio.write_out("${room.kit.tris.len()} faces, ${room.kit.lamps.len()} lights\n")?
+        let d = city.draw(room, ppm)
+        let (px, w) = city.lone_sheet(d, 1.0, 0)
+        let pic = city.picture(px, w)
+        std.tasks.par_for_chunks_mut(mut pic.pixels, w * 16, { b, mut run =>
+            for i in 0..run.len() / 4 {
+                let p = b * w * 4 + i
+                let delta = px[p].sub(city.paper(city.f(p % w) + 0.5, city.f(p / w) + 0.5))
+                let mark = city.max(city.abs(delta.x), city.max(city.abs(delta.y), city.abs(delta.z)))
+                run[i * 4 + 3] = (255.0 * city.sat(mark * 32.0) + 0.5).to_u8()
+            }
+        })
+        std.sys.Fs.write("$out/$name.png", image.png_encode(pic)?)?
+        std.sys.Fs.write("$out/$name.lines", city.fold_lines(d))?
+        std.sys.Stdio.write_out("$w by ${pic.h}, ${d.lines.strokes.len()} strokes\n")?
+    }
+}

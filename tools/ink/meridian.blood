@@ -1,0 +1,466 @@
+/// A single hill town. Its streets and canals share one coordinate system,
+/// camera and light with the three studies from src/rooms.
+namespace city
+
+/// Place the masonry, the freehand marks and the sources of light, retaining
+/// the local grain of the stones and unique numbers for silhouette edges.
+fn Kit.join_kit(mut k: Kit, room: Room, at: V3) {
+    let base = k.part + 1
+    let offset = k.dots.len().to_u32()
+    for p in room.kit.tris {
+        k.tris.push(Tri { a: p.a.add(at), b: p.b.add(at), c: p.c.add(at), part: base + p.part, ..p })
+    }
+    k.part = base + room.kit.part + 1
+    for p in room.kit.dots { k.dots.push(p.add(at)) }
+    for m in room.kit.marks { k.marks.push(Mark { from: m.from + offset, ..m }) }
+    for l in room.kit.lamps { k.lamps.push(Lamp { p: l.p.add(at), ..l }) }
+}
+
+fn Kit.terrace_base(mut k: Kit, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, what: u32) {
+    k.dye = 0
+    k.look = STONE
+    k.box(x0, -4.85, z0, x1, y - 0.28, z1)
+    k.look = KERB
+    k.box(x0 - 0.09, y - 0.29, z0 - 0.09, x1 + 0.09, y - 0.07, z1 + 0.09)
+    k.look = what
+    k.box(x0, y - 0.08, z0, x1, y, z1)
+}
+
+/// A long staircase rising to the astronomers' upper garden.
+fn Kit.meridian_steps(mut k: Kit, width: f32, rise: f32, run: f32, count: u64) {
+    let w = width * 0.5
+    for j in 0..count {
+        let h = rise * f(count - j) / f(count)
+        let z = run * f(j) / f(count)
+        k.look = STONE
+        k.box(-w, -0.05, z, w, h - 0.04, z + run / f(count))
+        k.look = CARVED
+        k.box(-w, h - 0.055, z - 0.01, w, h, z + run / f(count) + 0.036)
+        for s in [-1f32, 1.0] {
+            let x = s * w
+            k.box(x - 0.17, -0.10, z, x + 0.17, h + 0.28, z + run / f(count))
+            if j % 4 == 0 {
+                k.block(x, h + 0.51, z, 0.38, 0.62, 0.38)
+                k.finial(x, h + 0.80, z, 0.40)
+            }
+        }
+    }
+    k.look = GOLD
+    for s in [-1f32, 1.0] { k.rod(v3(s * w, rise + 0.78, 0.0), v3(s * w, 0.78, run), 0.055, 7) }
+}
+
+/// The two rows behind the studies have different gable lines.
+fn Kit.street_gables(mut k: Kit, east: bool) {
+    let plaster: Vec<u32> = [IVORY, SALMON, MUSTARD, IVORY, BLUSH, CREAM]
+    let tiles: Vec<u32> = [SLATES, ROOF, GLAZED, SLATES, GLAZED_TWO, ROOF]
+    for i in 0..6 {
+        let j = if east { (i + 2) % 6 } else { i }
+        let q = k.put(shift(-11.0 + f(i) * 4.4, 0.0, if j % 2 == 0 { 0.29 } else { -0.10 }))
+        let seed = 32 + j.to_u32() + if east { 10u32 } else { 0u32 }
+        let count: u64 = if j == 2 || j == 5 { 3 } else if j == 0 { 1 } else { 2 }
+        if j == 3 {
+            let m = k.put(scale(0.91, 0.97, 0.91))
+            k.gate_tower(1.35, IVORY, CREAM)
+            k.at = m
+        } else if j % 2 == 0 {
+            k.timbered(Timbered { w: 4.32, floors: count, rise: 3.7, wall: plaster[j], flower: ROSE, windows: 3, style: j, seed, lean: 0.012, right: east, beam: UMBER, door: TEAL, roof: tiles[j] })
+        } else {
+            k.house(House { w: 4.32, d: 4.45, floors: count, rise: 2.97, wall: plaster[j], trim: CREAM, shutter: TEAL, roof: tiles[j], seed, flank: true, seen: if east { -1.0 } else { 1.0 }, gable: if j == 5 { .Bell } else { .Point } })
+        }
+        k.at = q
+    }
+    for i in 0..4 {
+        let x = f(i) * 7.1 - 10.6
+        k.cypress(x, 0.0, 1.86, 3.4 + 0.8 * f(i % 2), 0.72)
+        k.urn(x + 1.30, 0.0, 1.65, 1.22, if i % 2 == 0 { CRIMSON } else { ROSE })
+        k.lamp_post(x + 2.4, 0.0, 2.1, 3.8, 0.35, 1.5)
+    }
+}
+
+/// A stone channel carries water over the east cut on pointed arches.
+fn Kit.meridian_waterway(mut k: Kit) {
+    k.dye = 0
+    let half = 2.14f32
+    for n in 0..4 {
+        let x = f(n) * 4.6 - 6.9
+        let q = k.put(shift(x, 0.0, 0.0))
+        let curve = arch(half, 1.13, 11)
+        let shape: Vec<V2> = [v2(2.30, -2.07), v2(2.30, 5.51), v2(-2.3, 5.51), v2(-2.3, -2.07), v2(-half, -2.07)]
+        let edge: Vec<V2> = []
+        for a in curve {
+            let p = v2(-a.x, a.y + 1.47)
+            shape.push(p)
+            edge.push(p)
+        }
+        shape.push(v2(half, -2.07))
+        k.look = STONE
+        k.prism(shape, -1.20, 1.20)
+        k.look = CARVED
+        k.bar(edge, 1.23, 0.35, 0.19, false)
+        k.bar(edge, 1.36, 0.10, 0.13, false)
+        k.look = PAVING
+        k.block(-2.25, 1.65, 1.27, 0.77, 7.72, 0.48)
+        k.look = CARVED
+        k.block(-2.25, 1.48, 1.27, 0.99, 0.28, 0.61)
+        k.block(-2.25, 4.96, 1.31, 0.93, 0.34, 0.65)
+        k.urn(-2.25, 5.90, 1.21, 0.94, WISTERIA)
+        k.at = q
+    }
+    k.look = WATER
+    k.ground(-9.2, -1.2, 9.25, 1.22, 5.58)
+    for s in [-1f32, 1.0] {
+        k.look = KERB
+        k.block(0.0, 5.62, 1.24 * s, 18.5, 0.55, 0.36)
+        k.look = CARVED
+        k.block(0.0, 5.93, 1.24 * s, 18.65, 0.12, 0.49)
+    }
+    let end = k.put(shift(9.25, 5.58, 0.0).then(turn_y(PI * 0.5)))
+    k.fall(-0.96, 0.96, [v2(-0.03, 0.01), v2(0.31, -0.08), v2(0.53, -0.35), v2(0.67, -0.85), v2(0.94, -5.70)])
+    k.at = end
+}
+
+/// Lift the clock court above a continuous quay. Along the diagonal the
+/// stairs meet at a landing above a narrow canal.
+fn Kit.high_town(mut k: Kit) {
+    k.terrace_base(-30.0, -30.0, -6.0, -6.0, 1.52, STONE)
+    k.terrace_base(-31.8, -9.1, -22.4, 5.95, 2.52, COBBLES)
+    k.terrace_base(-9.1, -31.8, 5.95, -22.4, 2.50, COBBLES)
+    let west = k.put(shift(-27.51, 2.53, -4.0).then(turn_y(PI * 0.5)).then(scale(0.75, 1.0, 0.95)))
+    k.street_gables(false)
+    k.at = west
+    let east = k.put(shift(-4.0, 2.51, -27.51).then(scale(0.75, 1.0, 0.95)))
+    k.street_gables(true)
+    k.at = east
+    k.terrace_base(-22.4, -6.0, -6.0, 6.0, 0.96, COBBLES)
+    let stair = k.put(shift(-15.32, 0.96, -6.04))
+    k.meridian_steps(5.2, 5.04, 10.8, 27)
+    k.at = stair
+    let r = k.put(shift(-7.0, 0.96, -5.87))
+    k.meridian_steps(1.9, 5.04, 10.8, 27)
+    k.at = r
+    for x in [-20.7f32, -11.05] {
+        for j in 0..4 {
+            k.cypress(x, 0.96, -4.35 + 2.84 * f(j), 6.3 - f(j), 0.95)
+        }
+    }
+    let way = k.put(shift(1.7, 0.0, -19.65))
+    k.meridian_waterway()
+    k.at = way
+    let s = k.put(shift(-6.0, -1.65, -9.85))
+    k.bridge(0.0, 7.65, 12.0, 1.75, 0.47, 2.82)
+    k.at = s
+    k.terrace_base(-6.03, -6.05, -0.75, -0.75, 1.0, STONE)
+    let path = k.put(shift(-5.88, 1.0, -5.88).then(turn_y(PI * 0.25)))
+    k.meridian_steps(4.05, 5.0, 7.27, 24)
+    k.at = path
+}
+
+
+/// The last bridge steps onto a stone quay that follows a bend in the river.
+fn Kit.lower_quay(mut k: Kit) {
+    let back = k.put(turn_x(PI * 0.5))
+    let edge: Vec<V2> = [v2(-0.9, -0.9), v2(24.0, -0.9), v2(24.0, 10.5), v2(10.5, 24.0), v2(-0.9, 24.0)]
+    k.look = STONE
+    k.prism(edge, 0.26, 4.85)
+    k.look = KERB
+    k.prism(edge, 0.14, 0.54)
+    let q = k.put(shift(11.0, 11.0, 0.0).then(scale(1.017, 1.017, 1.0)).then(shift(-11.0, -11.0, 0.0)))
+    k.look = CARVED
+    k.prism(edge, 0.15, 0.27)
+    k.prism(edge, 4.32, 4.60)
+    k.at = q
+    k.look = COBBLES
+    k.prism(edge, 0.0, 0.14)
+    k.at = back
+    for i in 0..3 {
+        let mid = if i == 1 { shift(17.25, 0.0, 17.25).then(turn_y(PI * 0.25)) }
+            else if i == 0 { shift(4.8, 0.0, 24.0) }
+            else { shift(24.0, 0.0, 4.8).then(turn_y(PI * 0.5)) }
+        let a = k.put(mid)
+        let w = if i == 1 { 9.50 } else { 5.7 }
+        k.look = STONE
+        k.block(0.0, -0.93, 0.0, w * 2.02, 0.78, 0.19)
+        k.look = CARVED
+        k.block(0.0, -1.30, 0.0, w * 2.04, 0.13, 0.28)
+        let n: u64 = if i == 1 { 10 } else { 6 }
+        for j in 0..n {
+            let x = w * (f(j) * 2.0 + 1.0) / f(n) - w
+            let b = k.put(shift(x, -3.58, 0.12))
+            k.look = NIGHT_ENAMEL
+            k.prism([v2(-0.51, 0.0), v2(0.51, 0.0), v2(0.51, 1.07), v2(0.0, 1.78), v2(-0.51, 1.07)], -0.1, 0.01)
+            k.look = CARVED
+            k.bar([v2(-0.53, 0.0), v2(-0.53, 1.10), v2(0.0, 1.79), v2(0.53, 1.10), v2(0.53, 0.0)], 0.07, 0.14, 0.14, false)
+            k.block(0.0, -0.05, 0.04, 1.30, 0.16, 0.39)
+            k.look = GOLD
+            k.block(0.0, 0.7, 0.05, 0.09, 1.50, 0.09)
+            k.at = b
+        }
+        k.parapet(-w, w, 0.0, -0.18, 0.81)
+        for s in [-1f32, 1.0] {
+            k.urn(s * (w - 1.08), 0.0, -0.77, 1.46, if i == 1 { ROSE } else { WISTERIA })
+        }
+        k.at = a
+    }
+    for p in [v2(10.5, 24.0), v2(24.0, 10.5)] {
+        k.look = STONE
+        k.turned(p.x, 0.0, p.y, [v2(1.73, -4.78), v2(1.73, -4.19), v2(1.43, -4.01), v2(1.43, -0.98), v2(1.73, -0.75), v2(1.73, 0.34), v2(0.0, 0.36)], 16)
+        k.look = CARVED
+        for y in [-4.24f32, -0.51, 0.26] { k.turned(p.x, y, p.y, [v2(1.58, -0.13), v2(1.85, 0.0), v2(1.85, 0.15), v2(1.58, 0.19)], 16) }
+        k.flagpole(v3(p.x, 0.35, p.y), 6.02, 1.84, 1.18, NAVY, OCHRE)
+    }
+}
+
+fn Kit.canals(mut k: Kit) {
+    k.look = STONE
+    k.box(-6.0, -4.85, -22.44, 6.0, -1.72, 24.0)
+    k.box(5.99, -4.85, -6.0, 24.0, -1.72, 0.0)
+    k.look = WATER
+    k.ground(-6.0, -22.44, 6.0, 24.0, -1.65)
+    k.ground(6.0, -6.0, 24.0, 0.0, -1.65)
+    for i in 0..2 {
+        let west = i == 0
+        let back = if west { k.put(shift(-6.0, -1.65, 0.0)) } else { k.put(shift(0.0, -1.65, -6.0).then(turn_y(-PI * 0.5))) }
+        let b = k.put(shift(0.0, 0.0, if west { 10.2 } else { -10.3 }))
+        k.bridge(-0.25, if west { 2.65 } else { 1.78 }, 5.30, 1.68, 0.55, 2.83)
+        k.at = b
+        let boat = k.put(shift(2.36, 0.0, if west { 17.50 } else { -14.82 }).then(turn_y(0.18)))
+        k.rowboat(4.02, 1.67, if west { TEAL } else { CRIMSON })
+        k.at = boat
+        k.ripples(2.0, 0.0, if west { 20.9 } else { -18.80 }, 1.19, 2.22, 8)
+        k.ripples(2.9, 0.0, if west { 6.42 } else { -4.72 }, 1.33, 2.17, 5)
+        k.at = back
+        let fall = if west { k.put(shift(-3.49, -1.65, 24.0)) } else { k.put(shift(24.0, -1.65, -3.49).then(turn_y(PI * 0.5))) }
+        k.fall(-2.45, 2.45, [v2(-0.16, 0.01), v2(0.17, -0.05), v2(0.40, -0.23), v2(0.64, -0.61), v2(0.89, -3.31)])
+        k.at = fall
+    }
+}
+
+fn Kit.compass_piazza(mut k: Kit) {
+    k.lower_quay()
+    k.canals()
+    k.look = MARBLE
+    k.dye = CREAM
+    k.turned(7.7, 0.0, 7.7, [v2(7.48, -0.32), v2(7.48, 0.06), v2(0.0, 0.06)], 64)
+    k.dye = 0
+    k.star(7.7, 0.075, 7.7, 5.51, 8, NAVY, OCHRE, TEAL)
+    for i in 0..2 {
+        let q = if i == 0 { k.put(shift(4.2, 0.0, 19.52).then(turn_y(PI * 0.80))) }
+            else { k.put(shift(19.52, 0.0, 4.2).then(turn_y(-PI * 0.30))) }
+        let color = if i == 0 { CRIMSON } else { TEAL }
+        k.flower_cart(color, CREAM, [ROSE, WISTERIA, WHITE, YELLOW], 113 + i.to_u32())
+        k.cypress(-3.9, 0.0, -0.3, 6.0, 1.05)
+        k.cypress(-2.6, 0.0, -0.8, 4.74, 0.72)
+        k.lamp_post(2.7, 0.0, 0.8, 4.36, 1.19, 1.56)
+        k.flower_bucket(1.74, 0.0, 0.95, 1.22, ROSE, 755)
+        k.at = q
+    }
+    let a = k.put(shift(1.22, 0.01, 1.22).then(turn_y(PI * 0.25)))
+    k.lamp_post(-2.90, 0.0, 0.0, 5.5, 0.0, 1.88)
+    k.lamp_post(2.90, 0.0, 0.0, 5.5, 0.0, 1.88)
+    k.bunting(v3(-2.9, 4.59, 0.0), v3(2.9, 4.59, 0.0), 0.72, [OCHRE, TEAL, ROSE, IVORY], 541)
+    k.at = a
+    let c = k.put(shift(15.51, 0.01, 15.51).then(turn_y(PI * 0.25)))
+    for s in [-1f32, 1.0] {
+        k.lamp_post(s * 4.27, 0.0, -0.49, 3.72, 0.63, 1.37)
+        let seat = k.put(shift(s * 2.0, 0.0, 0.59).then(turn_y(PI)))
+        k.bench(2.74)
+        k.at = seat
+    }
+    k.at = c
+}
+
+pub fn meridian_world() -> Room {
+    let k = Kit.new(842)
+    k.tick = 0.35
+    k.high_town()
+    k.join_kit(street_room(), V3 {})
+    k.join_kit(library(), meridian_pos("library"))
+    k.join_kit(observatory(), meridian_pos("observatory"))
+    k.join_kit(garden(), meridian_pos("garden"))
+    let looks = all_looks()
+    let paints = dyes()
+    observatory_paints(mut looks, mut paints)
+    repaint(mut looks, WATER, v3(0.11, 0.64, 0.64))
+    looks[TILES.to_u64()] = Look { pair: DUSK, ink: 8, ..looks[TILES.to_u64()] }
+    let day = Daylight { lamps: k.lamps.clone(), skylight: v3(0.66, 0.72, 0.89) }
+    Room { kit: k, looks, paints, day, hand: Hand { cross: 8, lines: 0.83 }, tint: Tint {}, left: 45.0, right: 45.0, top: 39.0, bottom: 29.0 }
+}
+
+/// The lower library holds a lamp behind each stone arch. A narrow ledge
+/// catches the water running down from the mill on the opposite bank.
+fn Kit.embankment(mut k: Kit, east: bool) {
+    let top: f32 = if east { -0.69 } else { 0.31 }
+    let px: f32 = if east { 18.0 } else { -18.0 }
+    let pz: f32 = -px
+    k.look = STONE
+    k.box(px - 11.99, -4.84, pz - 11.99, px + 11.99, top + 0.35, pz + 11.99)
+    for i in 0..2 {
+        let p = k.put(shift(px, 0.0, pz).then(turn_y(f(i) * PI * 0.5)).then(shift(0.0, 0.0, 12.005)))
+        let open = (east && i == 1) || (!east && i == 0)
+        let y = -4.51f32
+        k.look = KERB
+        k.block(0.0, y, 0.04, 24.26, 0.44, 0.52)
+        k.look = CARVED
+        k.block(0.0, y + 0.26, 0.04, 24.28, 0.095, 0.68)
+        k.block(0.0, top, 0.04, 24.10, 0.18, 0.36)
+        let h = top - y - 0.56
+        for b in 0..8 {
+            let x = f(b) * 3.0 - 10.5
+            let q = k.put(shift(x, y + 0.32, 0.07))
+            k.look = if east { LINING } else { NIGHT_ENAMEL }
+            k.prism(opening(0.0, 0.0, 1.14, h, 1.45, 8), -0.05, 0.02)
+            k.look = CARVED
+            k.prism(arch_ring(0.0, 1.14, 1.29, h + 0.10, 1.45, 9), 0.0, 0.14)
+            k.look = GOLD
+            k.block(0.0, h * 0.47, 0.12, 0.09, h * 0.94, 0.09)
+            for d in [-1f32, 1.0] { k.block(d * 0.57, h * 0.34, 0.12, 0.066, h * 0.70, 0.09) }
+            k.block(0.0, h * 0.53, 0.11, 2.24, 0.08, 0.09)
+            if open && b % 2 == 0 {
+                let r = k.put(shift(0.0, h * 0.46, 0.28))
+                k.lantern(0.71, 0.59)
+                k.at = r
+            }
+            k.at = q
+        }
+        for b in 0..5 {
+            let x = f(b) * 6.0 - 12.0
+            k.look = STONE
+            k.block(x, y + h * 0.50, 0.25, 0.56, h, 0.56)
+            k.look = CARVED
+            k.block(x, y + 0.43, 0.29, 0.74, 0.24, 0.68)
+            k.block(x, y + h, 0.29, 0.73, 0.21, 0.68)
+            if !east || i == 1 && b != 1 {
+                let a = k.put(shift(x - 0.1, top + 0.18, 0.5))
+                k.trailer(1.28 + f(b % 2) * 1.58, [GREEN, SAGE, DEEP_GREEN], if east { WISTERIA } else { ROSE }, 0.6)
+                k.at = a
+            }
+        }
+        k.at = p
+    }
+}
+
+fn Kit.crossings(mut k: Kit) {
+    k.embankment(false)
+    k.embankment(true)
+    k.terrace_base(-1.68, -1.68, 0.24, 0.24, 0.16, PAVING)
+    let foot = k.put(shift(-1.29, 0.0, -1.29).then(turn_y(PI * 0.25)))
+    k.meridian_steps(3.37, 1.07, 2.86, 6)
+    k.at = foot
+    for i in 0..2 {
+        let center = if i == 0 { v3(8.17, 0.0, 19.76) } else { v3(19.76, 0.0, 8.17) }
+        let turn = if i == 0 { -1.88 } else { 3.28 }
+        let q = k.put(shift(center.x, 0.0, center.z).then(turn_y(turn)))
+        k.lantern_stall(3.08, if i == 0 { TEAL } else { CRIMSON }, IVORY)
+        k.at = q
+        let e = if i == 1 { v3(14.70, 0.0, -0.58) } else { v3(-0.58, 0.0, 14.7) }
+        k.lamp_post(e.x, 0.0, e.z, 5.44, 0.81, 1.64)
+        k.bunting(v3(center.x, 3.03, center.z), v3(e.x, 4.72, e.z), 1.15, [ROSE, OCHRE, IVORY, TEAL], 163 + i.to_u32())
+    }
+    for i in 0..4 {
+        let x = 4.12 - f(i) * 3.91
+        k.cypress(x, 2.46, -22.86, 6.25 + f(i % 2), 0.94)
+    }
+    // Openings in the back of the skyline look onto a small grove.
+    k.cypress(15.25, 0.1, -29.14, 7.4, 1.31)
+    k.cypress(16.92, 0.0, -29.01, 4.72, 0.97)
+    k.cypress(-29.68, 1.03, 6.97, 6.1, 1.32)
+    k.cypress(-28.89, 1.03, 7.04, 4.2, 1.11)
+    for s in [-1f32, 1.0] {
+        let p = k.put(shift(-23.23, 5.87, -23.23).then(turn_y(PI * 0.25)))
+        k.cypress(6.57 * s, 0.0, -1.26, 11.41, 1.11)
+        k.at = p
+    }
+}
+
+/// Under the front parapet a gilded rose marks the water gate.
+fn Kit.water_gate(mut k: Kit) {
+    let q = k.put(shift(17.26, -4.81, 17.26).then(turn_y(PI * 0.25)))
+    k.look = STONE
+    k.block(0.0, 2.41, 0.49, 4.08, 4.82, 1.02)
+    k.look = WOOD
+    k.prism(opening(0.0, 0.0, 1.56, 4.0, 1.57, 16), 0.95, 1.08)
+    k.look = CARVED
+    k.prism(arch_ring(0.0, 1.56, 1.87, 4.18, 1.57, 16), 0.91, 1.25)
+    k.look = GOLD
+    k.prism(arch_ring(0.0, 1.6, 1.65, 4.08, 1.57, 16), 1.19, 1.30)
+    for s in [-1f32, 1.0] {
+        k.look = CARVED
+        k.block(s * 2.01, 2.37, 0.84, 0.48, 4.81, 0.98)
+        k.spire(s * 2.01, 4.78, 0.83, 0.52, 2.03)
+        k.look = GOLD
+        k.block(s * 0.71, 0.52, 1.11, 1.34, 0.12, 0.19)
+        k.block(s * 0.71, 2.17, 1.11, 1.34, 0.12, 0.19)
+        k.ball(v3(s * 0.26, 1.36, 1.24), v3(0.12, 0.12, 0.12), 8)
+    }
+    k.look = KERB
+    k.block(0.0, 4.83, 0.84, 4.04, 0.29, 1.29)
+    let p = k.put(shift(0.0, 2.91, 1.17).then(turn_x(PI * 0.5)))
+    k.star(0.0, 0.0, 0.0, 0.51, 8, CREAM, OCHRE, OCHRE)
+    k.at = p
+    k.at = q
+}
+
+pub fn street_stage() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(546)
+    let front = PI * 0.25
+    let luter = s.dress(hatted(gentleman(11, TEAL, IVORY, OCHRE), .Beret, CRIMSON, 0))
+    let player = s.dress(lady(3, CRIMSON, CREAM))
+    s.stay(luter, v3(1.47, 0.01, 7.09), front + 0.57, doing(.Lute), 12, 2)
+    s.stay(player, v3(1.25, 0.01, 8.51), front + 0.95, doing(.Violin), 16, 2)
+    let partner = s.dress(gentleman(14, LAPIS, WHITE, OCHRE))
+    let rose = s.dress(lady(17, CORAL, CREAM))
+    let path: Vec<V3> = []
+    for i in 0..16 {
+        let t = f(i) / 16.0 * TAU
+        path.push(v3(7.7 + 5.40 * cos(t), 0.086, 7.7 + 5.40 * sin(t)))
+    }
+    s.waltz(partner, rose, path, 10, 24)
+    let trader = s.dress(hatted(maid(21, WINE, OLIVE, WHITE), .Straw, MUSTARD, CORAL))
+    s.stay(trader, v3(6.87, 0.0, 18.21), 2.31, holding(.Chat, .Bouquet, YELLOW), 9, 3)
+    let tradesman = s.dress(workman(7, COBALT, RUST, OCHRE))
+    s.stay(tradesman, v3(18.5, 0.0, 5.69), -1.38, doing(.Chat), 9, 3)
+    let reader = s.dress(scholar(4, NAVY, IVORY))
+    s.stay(reader, v3(17.28, 0.0, 5.33), 1.35, holding(.Stand, .Books, CRIMSON), 7, 4)
+    let child = s.dress(girl(11, YELLOW, WHITE))
+    s.stay(child, v3(7.27, 0.0, 16.77), -0.83, doing(.Clap), 10, 2)
+    let observer = s.dress(cloaked(lady(9, TEAL, WHITE), NAVY))
+    s.tour(observer, 0.0, holding(.Stroll, .Bouquet, ROSE), [
+        stop_for(11.43, 15.82, -2.81, doing(.Listen), 9, 3, 2),
+        go_to(13.0, 14.22), go_to(15.09, 11.68),
+        stop_for(16.0, 8.0, 2.63, holding(.Chat, .Bouquet, ROSE), 10, 2, 2),
+        go_to(15.83, 12.0), go_to(14.08, 14.15)])
+    s.flock([v3(0.32, 2.38, 16.0), v3(0.12, 4.48, 3.52), v3(9.63, 7.21, -2.71),
+        v3(17.01, 6.72, -0.5), v3(21.62, 6.05, 6.78), v3(14.39, 5.30, 16.81), v3(6.92, 3.54, 18.45)], 4, 148, 22)
+    s
+}
+
+pub fn street_room() -> Room {
+    let k = Kit.new(841)
+    k.crossings()
+    k.compass_piazza()
+    k.water_gate()
+    let looks = all_looks()
+    let paints = dyes()
+    observatory_paints(mut looks, mut paints)
+    let day = Daylight { lamps: k.lamps.clone(), skylight: v3(0.66, 0.72, 0.89) }
+    Room { kit: k, looks, paints, day, hand: Hand { cross: 8, lines: 0.83 }, tint: Tint {}, left: 18.6, right: 18.6, top: 10.0, bottom: 21.6 }
+}
+
+/// The cels use small local coordinates. Move all the stonework and light
+/// into that frame so arches and trees can hide people in another district.
+pub fn meridian_pos(name: str) -> V3 {
+    match name {
+        "library" => v3(-18.0, 1.0, 18.0)
+        "observatory" => v3(-18.0, 6.0, -18.0)
+        "garden" => v3(18.0, 0.0, -18.0)
+        _ => V3 {}
+    }
+}
+
+pub fn local_scene(name: str, move local: Room) -> Room {
+    let town = meridian_world()
+    let kit = Kit.new(74)
+    kit.join_kit(town, meridian_pos(name).mul(-1.0))
+    let day = Daylight { lamps: kit.lamps.clone(), ..town.day }
+    Room { kit, day, looks: town.looks, paints: town.paints, ..local }
+}

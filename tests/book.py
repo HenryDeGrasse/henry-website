@@ -81,7 +81,7 @@ def exercise(browser, engine, width, height, mode):
 
     def bound():
         page.locator('#codex[open] .bound[aria-busy=false] .gathering [data-page="1"]').wait_for()
-        check(page.locator('.gathering canvas').first.evaluate("""el=>{
+        check(page.locator('.gathering .page canvas').first.evaluate("""el=>{
             const c = document.createElement('canvas');
             c.width=250;c.height=320;
             const ctx=c.getContext('2d');
@@ -131,7 +131,7 @@ def exercise(browser, engine, width, height, mode):
         check(pref == (None if reduced else 'no'),'silent choice and reduced motion are independent')
     else:
         until('played.length>=3')
-        check(set(Path(p).name for p in sound())=={'rose.js','leaves.js','lute.js'},'gesture loads three sound banks')
+        check(set(Path(p).name for p in sound())=={'rose.js','lute.js'},'only entrance cues and score on arrival')
         check(page.evaluate("played.every(c=>c[2]>2000)&&played.some(c=>c[1]>30)"),'decoded click and score')
     hit('.pin[href="#research"]')
     page.locator('.plate[data-view=library] .landmark.resting').wait_for()
@@ -152,6 +152,10 @@ def exercise(browser, engine, width, height, mode):
     pending[0].continue_()
     bound()
     check(page.locator('.gathering .endpaper').count()==int(not touch),'spread or single page fits screen')
+    if not touch:
+        until("""document.querySelector('.gathering .frontispiece canvas')
+            .getContext('2d').getImageData(540,350,1,1).data[3]>0""")
+        check(paths.count('/assets/art/city-still.webp')==1,'one illustration shared by the title page and cover')
     check(study+'pages.js' in paths and pdf not in paths,'only one copy of the chosen PDF transferred')
     if touch:
         check(not sound() and not page.evaluate('played'),'book respects silent arrival')

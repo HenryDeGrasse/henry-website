@@ -39,7 +39,7 @@
 .spread-open .gathering>.leaf:first-child:after,.turning-right .turning>.leaf:first-child:after,.turning-left .turning>.leaf:last-child:after{transform:scaleX(-1)}
 .endpaper{background:radial-gradient(ellipse at center,#faf4e5,#f7eddb 75%,#e5d4b6)!important}
 .frontispiece,.tooling{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:absolute;inset:5%;border:1px solid #b18b4d;padding:4% 6%;box-shadow:inset 0 0 0 .36em #f6ead1,inset 0 0 0 calc(.36em + 1px) #ac7c438a}
-.frontispiece img{max-width:91%;height:41%;object-fit:contain;mix-blend-mode:multiply;margin:6% 0}
+.frontispiece canvas{max-width:91%;height:41%;object-fit:contain;mix-blend-mode:multiply;margin:6% 0}
 .frontispiece h2{font-size:2.3em;max-width:17ch;line-height:1.12;letter-spacing:-.017em}
 .inscription,.frontispiece p,.tooling small,.tooling>span:first-child{font:675 .84em/1.44 var(--sans);letter-spacing:.135em;text-transform:uppercase}
 .inscription,.frontispiece p,.ornament{color:var(--brass)}

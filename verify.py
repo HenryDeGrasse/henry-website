@@ -13,8 +13,8 @@ PINNED = {
     'assets/pdf/LICENSE.txt': '0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594',
     'assets/pdf/core.js': '522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42',
     'assets/pdf/worker.js': 'b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31',
-    'assets/sound/rose.js': 'bff62096d0e84a112b1206e653ca32958f6d335f2b566c0dc29ef40270ec5266',
-    'assets/sound/leaves.js': 'dc7dda40741c56c71f0d031bc73310182b1d98fe1dc98fd7de2541a42ff0a433',
+    'assets/sound/rose.js': '473a7b06bebebc53a1e12582e215655aff70a0e3afaab856e69c9d572aa41ce2',
+    'assets/sound/leaves.js': '9a5fc6d61fbd87ff2c6c727ef965555a7c28a7009b64e10b0ccd5f4000f73456',
     'assets/sound/lute.js': '6f5a09f111e82134d2762cf0c90cc5c7a539c0f703f7e94bc851262784580b49',
 }
 

@@ -69,8 +69,14 @@
   }
   async function cue(name, volume=1, wait=0) {
     if (!playing || document.hidden) return;
-    const bank = ['rose','lute'].includes(name) ? name : 'leaves';
+    const bank = name==='lute' ? 'lute' : ['rose','library'].includes(name) ? 'rose' : 'leaves';
     const id = revision, at = context.currentTime + wait;
+    // Give the short tactile cues first use of the connection. Keep the
+    // musical entrance on the original audio clock whenever possible.
+    if (bank==='lute') {
+      await prepare('rose');
+      if (!playing || id!==revision || document.hidden) return;
+    }
     const batch = await prepare(bank);
     if (!batch || !playing || id!==revision || document.hidden) return;
     if (name!=='lute' && context.currentTime-at>(name==='rose'?.55:.38)) return;
@@ -107,6 +113,7 @@
     place=name;
     clearTimeout(chime);
     if (!playing || !['library','observatory','garden'].includes(name)) return;
+    prepare('leaves');
     chime=setTimeout(()=>{
       if (name==='library') cue('paper',.31);
       if (name==='observatory') cue('observatory',.12);
@@ -118,7 +125,7 @@
     if (playing) {
       cue('rose',.66);
       cue('lute',.2,.67);
-      prepare('leaves');
+      if (document.querySelector('#codex[open]')) prepare('leaves');
     }
   }
   document.addEventListener('visibilitychange',()=>{

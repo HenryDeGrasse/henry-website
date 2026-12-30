@@ -312,12 +312,14 @@ function walk(plate) {
       pin.style.left=(width*.5+(pt[0]-45)*overview.scale)+'px';
       pin.style.top=(height*.5+(pt[1]-29.25)*overview.scale)+'px';
     }
-    if (width*dpr>850 && !staticOnly) picture(1620);
     dirty=true;
     read(true);
   }
   function read(snap=false) {
     if (!width || !height) return;
+    // The overview has a dedicated small print for the opening animation.
+    // Defer the larger sheets until the walk is actually in view.
+    if (visible && width*dpr>850 && !staticOnly && !jobs.has(2700)) picture(1620);
     const roof=parseFloat(getComputedStyle(stops[1]).scrollMarginTop)||0;
     const band=Math.max(120,innerHeight-roof);
     let key='hill',next='hill',amount=0;

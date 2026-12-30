@@ -39,13 +39,27 @@ function binding(data) {
   }
   return dlg;
 }
+// Keep one decoded print for the title page, inside cover and later turns.
+// Removing a temporary turning leaf must never cancel an in-flight image.
+let cityPrint;
+function illustrate(canvas) {
+  if(!cityPrint) {
+    const image=new Image();
+    image.src='/assets/art/city-still.webp';
+    cityPrint=image.decode().then(()=>image).catch(()=>null);
+  }
+  cityPrint.then(image=>{
+    if(image)canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+  });
+}
 function endpaper(data,last) {
   const paper=document.createElement('div');
   paper.className='leaf endpaper';
   paper.innerHTML='<div class="frontispiece"><div class="inscription">Meridian Hill <i>✦</i> Library</div>'+
-    '<img src="/assets/art/city-still.webp" alt="" width="1080" height="702">'+
+    '<canvas aria-hidden="true" width="1080" height="702"></canvas>'+
     '<h2></h2>'+ornament+'<p>Henry deGrasse</p></div>';
   paper.querySelector('h2').textContent=last?'End of the paper':data.title;
+  illustrate(paper.querySelector('canvas'));
   return paper;
 }
 export function open(button,source=button) {

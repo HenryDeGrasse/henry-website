@@ -5,7 +5,9 @@ from urllib.parse import urlsplit, urljoin
 from hashlib import sha256
 import json
 import re
-from build import book_chunks, require, visible
+from xml.etree import ElementTree as ET
+from build import (SITE, bibtex, book_chunks, discussion, note_link, require,
+                   study_link, visible, writing_items)
 
 # Pinned upstream distribution and exact reviewed audio modules. A damaged
 # worker, an unexpected substitution or an incomplete MP3 must stop a release.
@@ -53,14 +55,19 @@ def approved_files(manifest):
     """Independently enumerate every byte eligible for this release."""
     site=manifest['site']
     require(visible(site), 'site not released')
-    paths=set(site['files']) | {'index.html','assets/style.css','assets/arrival.js'}
+    paths=set(site['files']) | {'index.html','assets/style.css','assets/arrival.js',
+                               'city/index.html','about/index.html','feed.xml'}
+    notes=writing_items(manifest)
+    if notes:
+        paths.add('writing/index.html')
+        paths.update('writing/'+n['id']+'/index.html' for n in notes if 'external' not in n)
     if visible(manifest['game']):
         paths.update('play/'+name for name in manifest['game']['files'])
     for item in manifest['papers']:
         if not visible(item):
             continue
         base='research/'+item['id']+'/'
-        paths.update({'research/index.html',base+'index.html'})
+        paths.update({'research/index.html',base+'index.html',base+'cite.bib'})
         if item.get('pdf'):
             paths.add(base+item['pdf'])
             paths.add(base+'pages.js')
@@ -90,15 +97,38 @@ def check_drawing(source):
 
 def verify(root, manifest):
     index=(root/'index.html').read_text()
-    require('<h1>Henry <em>deGrasse</em></h1>' in index and 'id="work-title"' in index,'missing landing content')
-    require(len(index.encode())<128*1024, 'landing HTML exceeds budget')
-    require('/play/' in index if visible(manifest['game']) else '/play/' not in index, 'play link mismatch')
+    city=(root/'city/index.html').read_text()
+    require('<h1>Henry deGrasse</h1>' in index and 'href="/city/"' in index and
+            'href="/about/"' in index and 'href="/feed.xml"' in index, 'missing homepage content')
+    require('<h1>Henry <em>deGrasse</em></h1>' in city and 'id="work-title"' in city,'missing city content')
+    require(len(index.encode())<32*1024 and len(city.encode())<128*1024, 'landing HTML exceeds budget')
+    for page in (index, city):
+        require(('/play/' in page)==visible(manifest['game']), 'play link mismatch')
     require((root/'play').exists()==visible(manifest['game']), 'play visibility mismatch')
     if visible(manifest['game']):
         require((root/'play/index.html').stat().st_size>300, 'empty play page')
     expected={item['id'] for item in manifest['papers'] if visible(item)}
     found={p.name for p in (root/'research').glob('*/') if p.is_dir()}
     require(found==expected, 'paper visibility mismatch')
+    released=[p for p in manifest['papers'] if visible(p)]
+    notes=writing_items(manifest)
+    items={SITE+study_link(p):p for p in released}
+    for p in released:
+        require((root/study_link(p)[1:]/'cite.bib').read_text()==bibtex(p),'citation mismatch')
+    for n in notes:
+        href=note_link(n)
+        url=SITE+href if href.startswith('/') else href
+        require(url not in items,'duplicate feed item')
+        items[url]=n
+    feed=ET.parse(root/'feed.xml').getroot()
+    records=feed.findall('channel/item')
+    require(feed.tag=='rss' and feed.get('version')=='2.0' and len(records)==len(items),
+            'publication feed mismatch')
+    for entry in records:
+        url=entry.findtext('link')
+        require(url in items and url==entry.findtext('guid') and
+                entry.findtext('title')==items.pop(url)['title'],'unapproved feed item')
+    require(not items,'missing feed items')
     pages={}
     links=[]
     files={}
@@ -117,7 +147,7 @@ def verify(root, manifest):
                 require(all(module.read(len(chunk))==chunk for chunk in book_chunks(books[name]))
                         and not module.read(1), 'book differs from PDF')
             continue
-        if path.suffix not in ('.html','.css','.js','.svg'): continue
+        if path.suffix not in ('.html','.css','.js','.svg','.xml','.bib'): continue
         source=path.read_text()
         require(not re.search(r'%%[A-Z_]+%%',source),'unresolved template token')
         require('Local review ·' not in source and '127.0.0.1' not in source and '/Users/' not in source,'local metadata')
@@ -146,6 +176,9 @@ def verify(root, manifest):
         if ref.startswith('data:image/') and tag in ('link','img','css'): continue
         parsed=urlsplit(ref)
         if parsed.scheme or parsed.netloc:
+            if tag=='a' and parsed.hostname=='www.lesswrong.com':
+                discussion(ref, 'profile' if parsed.path.startswith('/users/') else 'post')
+                continue
             require(tag=='a' and parsed.scheme=='https' and parsed.hostname in
                     ('github.com','www.linkedin.com','commons.wikimedia.org'), 'unexpected cross-origin dependency')
             continue
@@ -154,8 +187,13 @@ def verify(root, manifest):
         require(target in files, f'broken link {name} -> {ref}')
         if dest.fragment and target in pages:
             require(dest.fragment in pages[target],f'broken fragment {ref} in {name}')
-    require(not re.search(r'<(?:script|img|link)\b[^>]*(?:href|src)="[^"]*(?:/play/|/research/|\.pdf|\.png)',index),
-            'heavy dependency on the landing page')
+    for page in (index,city):
+        require(not re.search(r'<(?:script|img|link)\b[^>]*(?:href|src)="[^"]*(?:/play/|/research/|\.pdf|\.png)',page),
+                'heavy dependency on the landing page')
+    allowed={'/assets/home.js','/assets/hill.webp','/assets/fonts.css','/assets/pages.css',
+             '/assets/star.svg','/feed.xml'}
+    require(all(ref in allowed for name,tag,ref in links if name=='index.html'
+                and tag in {'img','script','link'}), 'unexpected homepage dependency')
     return files
 
 if __name__=='__main__':

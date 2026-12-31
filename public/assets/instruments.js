@@ -8,7 +8,7 @@
   let context, master, playing = false, revision = 0, music, opening = false;
   const loading = new Map(), voices = new Set();
   const alternative = document.getElementById('alternative');
-  const soundButton = document.querySelector('.topbar .sound');
+  const soundButton = document.querySelector('.topbar .sound,.masthead .sound');
   const preferSound = () => supported && pref !== 'no';
   function refresh() {
     document.body.classList.toggle('muted-intro', !preferSound());

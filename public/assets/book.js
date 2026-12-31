@@ -32,7 +32,7 @@ function binding(data) {
   dlg.querySelector('.tooling strong').textContent=data.label;
   dlg.querySelector('.plain').href=data.study;
   dlg.querySelector('.original').href=data.pdf;
-  const sound=document.querySelector('.topbar .sound')?.cloneNode(true);
+  const sound=document.querySelector('.topbar .sound,.masthead .sound')?.cloneNode(true);
   if (sound) {
     dlg.querySelector('.book-left').prepend(sound);
     sound.addEventListener('click',()=>window.Meridian?.toggle());

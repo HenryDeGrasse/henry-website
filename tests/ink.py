@@ -97,7 +97,7 @@ def exercise(browser, engine, width, height, *, mode='default'):
     def high():
         return [x for x in paths if x.endswith('-cast.webp') or '/city-detail-' in x]
 
-    page.goto(base + '#work')
+    page.goto(base + 'city/#work')
     page.locator('.plate[data-view=hill] .painting[aria-busy=false]').wait_for()
     page.wait_for_load_state('networkidle')
     check(not high(), 'closeups deferred')

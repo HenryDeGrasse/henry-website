@@ -1,0 +1,11 @@
+<p>Suppose a function receives the number 7. Its first branch accepts any number at least as large as 7. Its second branch accepts exactly 7. Which branch should run?</p>
+<ol class="rules">
+  <li>If <math aria-label="n is greater than or equal to seven"><mi>n</mi><mo>≥</mo><mn>7</mn></math>, return <strong>A</strong>.</li>
+  <li>If <math aria-label="n equals seven"><mi>n</mi><mo>=</mo><mn>7</mn></math>, return <strong>B</strong>.</li>
+</ol>
+<p>In Bend, the first match wins. Both conditions hold, so the answer is A. Here’s where an optimization can get into trouble.</p>
+<h2>Taking a shortcut</h2>
+<p>For a dense set of integer cases, a compiler can emit a C <code>switch</code> and jump to the matching case. It’s tempting to pull the exact matches into the switch and leave more general tests for the fallback.</p>
+<p>Now the case for 7 returns B. The fallback never runs, even though the first branch in the source would have accepted 7. A speedup on this version would measure a different program.</p>
+<p>The question for each exact case is whether an earlier branch could already have claimed that input. My draft patch, prepared with Codex, checks for earlier matches before moving cases into a switch.</p>
+<p>You can <a href="/city/#engineering">swap the two tests</a> in the Observatory or <a href="%%PULL_REQUEST%%">read the draft patch on GitHub</a>.</p>

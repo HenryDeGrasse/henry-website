@@ -7,6 +7,9 @@
     "files": [
       "robots.txt",
       "assets/star.svg",
+      "assets/hill.webp",
+      "assets/home.js",
+      "assets/pages.css",
       "assets/engine-LICENSE.txt",
       "assets/fonts.css",
       "assets/fonts/instrument-serif-LICENSE.txt",
@@ -69,9 +72,10 @@
     {
       "visibility": "public",
       "id": "supportops",
+      "date": "2026-12-29",
       "kind": "Agent evaluation · Measurement v3",
       "title": "When a support agent says it is done",
-      "summary": "What changes when an agent gets direct access to tools? I compared 30 runs on a simulated support desk and checked which actions reached the database.",
+      "summary": "An agent emailed a customer to confirm a $20 refund that the form had rejected. I built a simulated support desk to check the records behind an agent’s answers.",
       "body": [
         "GPT-5 Mini completed one of 15 runs with a browser alone and 12 of 15 with a browser and support tools. Each interface faced the same five development tasks three times. The prompt changed with the tool menu, so the comparison cannot isolate the effect of tool access.",
         "Escalating a suspected fraud case defeated both interfaces. The hybrid agent escalated the ticket and withheld the refund in all three trials, but each time it saved the wrong tag."
@@ -92,6 +96,23 @@
       ],
       "short_title": "SupportOps Universe",
       "teaser": "Did the agent issue the $20 credit?"
+    }
+  ],
+  "writing": [
+    {
+      "visibility": "public",
+      "id": "first-match",
+      "date": "2026-12-30",
+      "title": "When a faster switch changes the answer",
+      "summary": "A seven can match two branches. Which one should the compiler choose?",
+      "requires": "compiler"
+    },
+    {
+      "visibility": "public",
+      "id": "drawing-meridian-hill",
+      "date": "2026-12-30",
+      "title": "How two hands turn into a city",
+      "summary": "Following a single printed letter from a fingertip to a line in Meridian Hill."
     }
   ],
   "projects": [

@@ -1,0 +1,206 @@
+/* A small book page, shared by the index, writing, research and CV. */
+:root{
+  --page:#fcfaf4;
+  --text:#2d302f;
+  --title:#192e44;
+  --link:#175b60;
+  --accent:#8c421e;
+  --muted:#686356;
+  --edge:#dcd6c8;
+  --essay:Georgia,"Times New Roman",serif;
+  --display:"Instrument Serif",Georgia,serif;
+  --small:system-ui,-apple-system,sans-serif;
+  background:var(--page);
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+.pages{
+  margin:0 auto;width:min(100% - clamp(40px,10vw,110px),46rem);
+  padding:max(env(safe-area-inset-top),clamp(1.7rem,6.7vh,5.2rem)) 0 max(2rem,env(safe-area-inset-bottom));
+  font:400 18px/1.56 var(--essay);background:var(--page);color:var(--text);
+  -webkit-font-smoothing:antialiased;overflow-wrap:anywhere;
+}
+.pages :is(h1,h2,h3,p,dl,dd,ul,li){margin:0}
+.pages main:focus{outline:none}
+.pages .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pages :is(main,section,figure,h1,#cite,.figure-list,.study #book){scroll-margin-top:1.25rem}
+.pages :is(main,.home-intro,.masthead,.endnote,.jump) a,
+.pages main :is(button.volume,.figure-tools button){
+  color:var(--link);text-decoration:underline;text-decoration-thickness:1px;
+  text-decoration-color:color-mix(in srgb,currentColor 42%,transparent);
+  text-underline-offset:.18em;
+}
+.pages :is(main,.home-intro,.masthead,.endnote) a:hover,
+.pages main :is(button.volume,.figure-tools button):hover{color:var(--accent);text-decoration-color:currentColor}
+.pages :focus-visible{outline:2px solid var(--link);outline-offset:4px}
+.pages .jump{position:absolute;top:-10rem;padding:.5em 1em;background:var(--page);color:var(--link);z-index:10}
+.pages .jump:focus{top:8px}
+.pages :is(h1,h2,h3){color:var(--title);text-wrap:pretty}
+.pages h1{font:400 clamp(2.6rem,6.7vw,3.6rem)/1.08 var(--display);letter-spacing:-.025em}
+.pages h2{font:normal 1.52rem/1.26 var(--essay);letter-spacing:-.024em}
+.pages h3{font:normal 1.28rem/1.3 var(--essay);letter-spacing:-.012em}
+.pages p{max-width:68ch;text-wrap:pretty}
+.pages nav,.pages .more,.pages .endnote,.pages .all{
+  display:flex;align-items:center;flex-wrap:wrap;gap:.15rem 1.2rem;
+  font:500 .89rem/1.5 var(--small);letter-spacing:-.009em;
+}
+.pages nav a,.pages .more a,.pages .all{display:inline-flex;align-items:center;min-height:2.1rem}
+.pages nav a[aria-current]{color:var(--text);text-decoration:none}
+.masthead,.home-intro,.pages .endnote{display:flex;align-items:center;border-bottom:1px solid var(--edge)}
+.masthead,.home-intro{margin-bottom:2rem;padding-bottom:1.35rem}
+.masthead{flex-wrap:wrap;gap:.5rem 1.1rem}
+.masthead .signature{font:normal 2.05rem/1.1 var(--display);margin-right:auto;letter-spacing:-.024em}
+.pages .masthead a.signature,.pages .home-intro a.hill{color:var(--title);text-decoration:none}
+.pages .masthead .sound{color:var(--link);margin-left:-.6rem;min-width:36px}
+.pages .masthead .sound span{display:none}
+.pages .endnote{
+  border:0;border-top:1px solid var(--edge);margin-top:2.6rem;padding:1.15rem 0 0;
+  color:var(--muted);justify-content:space-between;gap:.25rem 1rem;
+}
+.pages .endnote a,.pages .endnote nav a{color:var(--muted);font-size:.82rem}
+.pages .endnote>a{color:var(--title);font:normal 1.52rem/1.2 var(--display);text-decoration:none}
+.pages .endnote a:hover{color:var(--accent)}
+/* A small print from the same projection as the full city. */
+.home-intro{gap:2rem;justify-content:space-between}
+.home-intro h1{font-size:clamp(3.25rem,7.3vw,4.05rem)}
+.intro-text{max-width:29rem}
+.intro-text p{margin:.8rem 0 .65rem;font-size:1.19rem;line-height:1.48}
+.hill{flex:none;width:25%;max-width:11.25rem;display:block;text-align:center}
+.engraving{display:block;position:relative}
+.engraving img,.engraving svg{display:block;width:100%;height:auto}
+.engraving svg{position:absolute;inset:0;overflow:visible}
+.engraving .hand{transform-origin:180px 36px;transform:rotate(45deg)}
+.engraving .lanterns{opacity:0}
+.evening .engraving img,.hill:is(:hover,:focus-visible) img{filter:brightness(.83) sepia(.1) saturate(1.18)}
+.evening .lanterns,.hill:is(:hover,:focus-visible) .lanterns{opacity:1}
+.caption{display:block;margin-top:6px;font:italic .91rem/1.25 var(--essay);color:var(--link)}
+.caption span{font:400 .77rem var(--small)}
+.hill:is(:hover,:focus-visible) .caption{text-decoration:underline;text-underline-offset:.2em;color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+  .engraving .lanterns,.engraving img{transition:filter .48s,opacity .48s}
+  .engraving .birds{animation:swifts 3.8s ease-out both}
+  .engraving .hand{transition:transform 1.65s cubic-bezier(.33,.12,.23,1)}
+  .hill:is(:hover,:focus-visible) .hand{transform:rotate(405deg)}
+  .hill:is(:hover,:focus-visible) .birds{animation:glide 2s ease-in-out alternate 2}
+}
+@keyframes swifts{from{transform:translate(-36px,18px);opacity:0}to{transform:none;opacity:1}}
+@keyframes glide{to{transform:translate(14px,-13px)}}
+/* Research, writing and software */
+.front main>section+section,.about-copy section{margin-top:2rem}
+.front h2,.about-copy h2{margin-bottom:.8rem}
+.entry+.entry{margin-top:1.3rem}
+.entry p{margin:.34rem 0 .25rem}
+.pages .more{gap:0 1.15rem}
+.pages #print-cv{border:none;background:none;padding:0;min-height:2.1rem;font:inherit;color:var(--link);cursor:pointer;text-decoration:underline;text-underline-offset:.18em}
+.pages #print-cv:hover{color:var(--accent)}
+.pages .all{width:max-content;margin-top:.55rem}
+.pages ul{list-style:none;padding:0}
+.pages .notes li{display:grid;grid-template-columns:7.35rem 1fr;align-items:baseline;gap:0 .55rem;padding:.25rem 0}
+.pages time,.elsewhere,.kind,.jobs dt span{font:normal .85rem/1.5 var(--small);color:var(--muted)}
+.pages time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pages .software li+li{margin-top:.48rem}
+.pages .software li{text-wrap:pretty}
+.text-page h1+.notes{margin-top:1.45rem}
+.text-page .notes li{padding:1rem 0;border-bottom:1px solid var(--edge)}
+.text-page .notes li a{font-size:1.23rem}
+.text-page .notes p{margin-top:.28rem}
+.text-page .notes li:last-child{border:0}
+.essay,.about-copy{max-width:40rem}
+.essay header{margin:0 0 1.65rem}
+.essay header h1{margin-top:.45rem}
+.essay :is(p,ol),.about-copy>p{margin-top:1.15rem}
+.essay h2{margin:2rem 0 .5rem}
+.essay code{font-size:.88em}
+.rules{border-inline-start:2px solid #baa579;padding-left:2.7em;margin-left:.4rem}
+.rules li+li{margin-top:.28rem}
+.rules math{font-size:1.05em}
+.essay+.more,.study .more{margin-top:2rem}
+.jobs dt{font:bold 1.05rem/1.45 var(--essay)}
+.jobs dt span{margin-inline-start:.55rem}
+.jobs dd{margin-top:.26rem}
+.jobs div+div{margin-top:1.15rem}
+.print-address,.print-name{display:none}
+/* Study enhancements inherit the figure viewer and book from Meridian Hill. */
+.pages .catalog h1{margin-bottom:1.75rem}
+.pages .catalog section+section{margin-top:2.2rem}
+.pages .catalog h2{font-size:1.35rem;margin-bottom:1rem}
+.pages .study-row{display:block;border-color:var(--edge);padding:1.15rem 0}
+.pages main a.study-link{display:block;padding:0;text-decoration:none;color:var(--text)}
+.pages .study-link h3{color:var(--link);text-decoration:underline;text-underline-offset:.18em;text-decoration-thickness:1px;margin:.4rem 0}
+.pages main .study-link:hover h3{color:var(--accent)}
+.pages .study-link .arrow{font:400 1rem var(--small)}
+.pages .study-link .eyebrow,.pages .kind{font:500 .83rem/1.5 var(--small);color:var(--muted);letter-spacing:0;text-transform:none}
+.pages .catalog .editions{margin-top:.22rem;gap:1.3rem}
+.pages .study h1{margin:.7rem 0 1.1rem}
+.pages .study .actions{margin:1rem 0 0;gap:.1rem 1.25rem}
+.pages .study .actions a,.pages .editions a,.pages main button.volume{
+  display:inline-flex;padding:0;border:0;border-radius:0;background:none;min-height:2.3rem;
+  box-shadow:none;font:500 .9rem/1.4 var(--small);
+}
+.pages .study .actions .arr,.pages .editions .arr{display:none}
+.pages .study .lede,.pages .prose{color:var(--text);font:inherit}
+.pages .prose:not(:empty){margin-top:1.35rem;padding-top:1.4rem;border-top:1px solid var(--edge)}
+.pages .prose p+p{margin-top:1rem}
+.pages .figure-list{margin:2rem 0 1rem}
+.pages .figure-list a{text-decoration:none}
+.pages #cite{margin-top:2rem;border-top:1px solid var(--edge);padding-top:1.4rem}
+.pages #cite pre{font:400 .88rem/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.pages #cite a{font:500 .88rem/1.5 var(--small)}
+.pages .adjacent a{font:400 1.13rem/1.35 var(--essay)}
+.pages .adjacent a span{display:block;margin-bottom:.3rem}
+.pages [hidden]{display:none!important}
+.pages.review-mode{padding-top:max(3.4rem,7vh)}
+.pages.review-mode :is(main,section,figure,.figure-list,.study #book){scroll-margin-top:3.5rem}
+.preview-status{position:fixed;top:0;bottom:auto;inset-inline:0;background:#75381e;color:#fff;text-align:center;font:600 13px/1.35 var(--small);padding:8px;z-index:10}
+.preview-status a{color:inherit;text-decoration:underline}
+@media(max-width:680px){
+  .pages{font-size:17px}
+  .masthead{display:grid;grid-template-columns:1fr auto;gap:.5rem}
+  .masthead nav{grid-column:1/-1;grid-row:2}
+  .masthead .sound{grid-row:1;grid-column:2}
+  .home-intro{display:grid;grid-template-columns:1fr minmax(6rem,24%);column-gap:.5rem}
+  .intro-text{display:contents}
+  .home-intro .hill{grid-column:2;grid-row:1;width:100%}
+  .home-intro h1{grid-row:1;grid-column:1;font-size:clamp(2.6rem,9.45vw,3.4rem)}
+  .intro-text p,.intro-text nav{grid-column:1/-1}
+  .intro-text p{margin:.85rem 0 .55rem;font-size:1.08rem}
+  .home-intro .caption{font-size:.8rem}
+  .home-intro{row-gap:0}
+  .masthead,.home-intro{margin-bottom:1.6rem;padding-bottom:1rem}
+  .pages nav{gap:.05rem 1rem}
+  .pages .endnote{margin-top:2rem}
+  .pages .notes li{grid-template-columns:1fr;padding:.52rem 0}
+  .pages .notes time{margin-bottom:.08rem;font-size:.8rem}
+  .pages .jobs dt span{display:block;margin:0}
+  .pages .study .actions{gap:0 1rem}
+  .pages .figure-tools{flex-wrap:wrap}
+}
+@media(max-width:375px){
+  .home-intro h1{font-size:10.1vw}
+  .home-intro{grid-template-columns:1fr 5.3rem}
+  .home-intro .caption{white-space:nowrap;font-size:.74rem}
+  .home-intro .caption span{display:none}
+  .pages .home-intro nav{gap:.05rem clamp(.55rem,3vw,.85rem);font-size:.81rem}
+  .pages .endnote nav{gap:.05rem .85rem}
+}
+@media(max-width:350px){
+  .home-intro nav a[href="/feed.xml"]{display:none}
+  .pages .endnote>a{font-size:1.28rem}
+  .pages .endnote nav{gap:.1rem .68rem}
+  .pages .endnote nav a{font-size:.78rem}
+}
+@media print{
+  .pages{padding:0;margin:auto;width:100%;font:11pt/1.36 Georgia,serif;background:#fff;color:#111}
+  .pages :is(.jump,.masthead,.endnote,.hill,.volume,.intro-text nav,.more,.actions,.figure-tools,.preview-status,.adjacent,.figure-list nav){display:none!important}
+  .pages :is(h1,h2,h3,dt){break-after:avoid}
+  .pages :is(p,dd){orphans:2;widows:2}
+  .pages :is(figure,.jobs div,.software li,#cite){break-inside:avoid}
+  .pages :is(main,.intro-text) a{color:inherit;text-decoration:none}
+  .pages .about-copy h1,.about-copy>p:not(.print-address){display:none}
+  .pages .print-name{display:block;font-size:23pt;margin-bottom:8pt}
+  .pages .print-address{display:block}
+  .pages .about-copy h2{font-size:16pt}
+  .about-copy section{margin-top:1.4rem}
+  .pages h1{font-size:24pt}
+}

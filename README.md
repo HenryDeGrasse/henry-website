@@ -1,12 +1,14 @@
-# Henry deGrasse · Meridian Hill
+# Henry deGrasse · Research and writing
 
-A static portfolio for ML research and software engineering. Press the brass compass between the fingertips or press Space. Letters leave the hands, trace the streets and settle into the heading. The sound option plays a short original score and quiet effects. **Enter silently** remembers your choice. You can turn the sound on or off in the header or book. Opening a URL never starts audio.
+[Home](https://henrydegrasse.xyz/) · [Research](https://henrydegrasse.xyz/research/) · [Writing](https://henrydegrasse.xyz/writing/) · [About and CV](https://henrydegrasse.xyz/about/) · [RSS](https://henrydegrasse.xyz/feed.xml)
 
-[Website](https://henrydegrasse.xyz/) · [Research](https://henrydegrasse.xyz/research/) · [Play Backgammon](https://henrydegrasse.xyz/play/)
+The homepage, archive, notes and research use ordinary HTML. The small illustration beside the name opens [Meridian Hill](https://henrydegrasse.xyz/city/). On the front page, JavaScript turns on the lanterns after six in the evening using the visitor’s local time and forwards bookmarks from the earlier illustrated homepage. The pages are readable without it. Print the About page for a one-page work history.
 
 ## Explore Meridian Hill
 
-Scroll, swipe or choose [Work](https://henrydegrasse.xyz/#work) to bypass the opening. Escape skips the animation in progress. A direct link to a section, figure, paper or game skips the opening. A repeat visit in the same tab starts at the map. The footer returns to the hands.
+On [the illustrated site](https://henrydegrasse.xyz/city/#home), press the compass between the fingertips or press Space. Letters leave the hands, trace the streets and settle into the heading. The sound option plays a short original score and quiet effects. **Enter silently** remembers your choice. Opening a URL never starts audio. The name in the corner links back to the plain index.
+
+Scroll, swipe or choose [Work](https://henrydegrasse.xyz/city/#work) to bypass the opening. Escape skips the animation in progress. A direct link to a section, figure, paper or game skips the opening. A repeat visit in the same tab starts at the map. The footer returns to the hands.
 
 As you scroll, the view moves from the piazza to the Library, the Observatory and the Garden. It pulls back at dusk. The numbers in the drawing and the adjacent text links take you directly to each section. **Explore** opens a larger view. Click, pinch or use + and − to zoom. Drag or use the arrow keys to move. Press 0 to fit and Escape to go back. Pause freezes the view at each stop. **Draw again** replays the pen strokes.
 
@@ -42,11 +44,20 @@ This branch, `portfolio`, is the release source. Changes to the original website
 
 The manifest controls serving, never access to GitHub itself. Removing a file from the manifest cannot make a public commit private. Never upload working drafts, credentials, user records or raw traces. Put holdbacks elsewhere.
 
+## Add a note
+
+1. For a local article, put the approved HTML body in `src/notes/<id>.html`. The template provides the title and publication date. Use semantic HTML, including native MathML for equations. The [branch-order note](src/notes/first-match.html) is an example.
+2. Add an object to `writing` in [manifest.json](manifest.json) with `visibility` set to `public`, a unique lowercase `id`, `title`, a one-sentence `summary` and an ISO publication `date` such as `2026-12-30`. To link directly to a published LessWrong post instead, set `external` to its full HTTPS post link and omit the local body. Set `site.lesswrong` to the profile URL only once it exists.
+3. If the text relies on another public item, set `requires` to `compiler`, `game` or `study/<id>`. Withdrawing that dependency removes the note from the site and feed. Keep all unpublished writing outside this repository, including unlisted drafts.
+4. Run the checks below and push the reviewed commit. The newest four notes appear on the homepage. The archive and RSS feed contain all published notes. The same build generates one permanent URL for each local article.
+
 ## Add a study
 
 Keep one stable lower-case ID per study. Use the existing entry in `manifest.json` as the schema for `kind`, `title`, `summary`, `body`, optional GitHub `source`, a PDF filename and figures. Give each PNG descriptive alt text and a caption. A study needs at least one PDF or figure. Every file has to be present in that study’s folder. The server exposes only entries explicitly marked public.
 
-The first visible group leads the homepage. Optional `collection` and positive integer `sequence` fields place related studies together in reading order. Only visible items contribute to navigation and previous/next links. Use `short_title` (up to 45 characters) and `teaser` (up to 78) for the homepage. An optional `example` object takes `question`, `answer` and a one-based `figure` number. The answer can be expanded before following the evidence link. Figure links use `/research/<id>/#figure-1` and so on. Keep figure order stable across revisions.
+The first two visible studies appear on the homepage. The first visible group leads the illustrated Library. Optional `collection` and positive integer `sequence` fields place related studies together in reading order. Only visible items contribute to navigation and previous/next links. Use `short_title` (up to 45 characters) and `teaser` (up to 78) for the homepage. An optional `example` object takes `question`, `answer` and a one-based `figure` number. The answer can be expanded before following the evidence link. Figure links use `/research/<id>/#figure-1` and so on. Keep figure order stable across revisions.
+
+Each study gets a citation under `#cite` and a downloadable `cite.bib` at its own URL. The citation assumes a single-author note by Henry deGrasse. Confirm the byline before release. Supply the optional ISO `date` to include the year in BibTeX and the issue date in RSS. Undated studies have no inferred date. A `discussion` field can link a study to a published LessWrong post.
 
 Adding a PDF also creates the book and its direct link at `/research/<id>/#book`. No separate page images are needed. The build encodes the approved file as a same-origin module for PDF.js and verifies byte equality with the downloadable PDF. This lets the reader work with the site’s restrictive network policy. The viewer and worker load on demand. Figures-only entries have no book.
 
@@ -62,6 +73,7 @@ node --test tests/game/rules.test.mjs
 python3 -m venv .venv
 .venv/bin/python -m pip install playwright==1.66.1
 .venv/bin/python -m playwright install chromium webkit
+.venv/bin/python tests/pages.py http://127.0.0.1:8787/
 .venv/bin/python tests/browser.py http://127.0.0.1:8787/
 .venv/bin/python tests/ink.py http://127.0.0.1:8787/
 .venv/bin/python tests/book.py http://127.0.0.1:8787/

@@ -26,6 +26,8 @@ For a single set of moving figures append `--cast garden`, `--cast library`, `--
 
 Run a complete render before release. Changes to one building can affect occlusion, shadows, the pen pass and the still image. Copy the reviewed exports into `public/assets/art/`, rebuild the website, run [the checks](../../README.md#verify) and inspect the overview, each destination and dusk. Commit source and web exports together.
 
+The small homepage print is a separate responsive rendition of the still. To regenerate it after a city update, run `cwebp -quiet -metadata none -resize 360 234 -q 86 -m 6 public/assets/art/city-still.webp -o public/assets/hill.webp`. The clock and lamps in `src/home.html` are registered to that 360 × 234 view.
+
 ## How the drawings reach the browser
 
 [vista.blood](vista.blood) produces the day and dusk views. [folio.blood](folio.blood) exports the moving figures at 90 dots per metre with reference depths from the whole town. [pack.py](pack.py) draws each pose and shadow with the native library, crops transparent borders and shares repeated drawings. The clock hands and gears turn continuously around their own pivots. Keep the pivot table in `wheels()` and shadow exclusions in `folio.blood` aligned with their actors when editing the clock.

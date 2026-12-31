@@ -4,6 +4,9 @@ On the server, install this module and src/plates.py separately as trusted
 code. The downloaded checkout supplies inert data, never Python imports.
 """
 from html import escape
+from datetime import date, datetime, time, timezone
+from email.utils import format_datetime
+from xml.etree import ElementTree as ET
 from pathlib import Path
 import argparse
 from base64 import b64encode
@@ -148,6 +151,224 @@ def study_link(p):
     return '/research/' + p['id'] + '/'
 
 
+SITE = 'https://henrydegrasse.xyz'
+PUBLIC_RSS = SITE + '/feed.xml'
+ET.register_namespace('atom','http://www.w3.org/2005/Atom')
+LW = r'https://www\.lesswrong\.com/'
+FORMATS = {
+    'profile': LW + r'users/[a-zA-Z0-9_-]+/?',
+    'post': LW + r'posts/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)?/?',
+}
+
+
+def discussion(url, kind):
+    require(isinstance(url, str) and re.fullmatch(FORMATS[kind], url), 'invalid LessWrong link')
+    return url
+
+
+def date_of(item):
+    value = item.get('date')
+    if value is None:
+        return None
+    require(isinstance(value, str) and re.fullmatch('[0-9]{4}-[0-9]{2}-[0-9]{2}', value),
+            'expected an ISO publication date')
+    return date.fromisoformat(value)
+
+
+def stamp(item):
+    value = date_of(item)
+    if not value:
+        return ''
+    label = f'{value:%b} {value.day}, {value.year}'
+    return f'<time datetime="{value.isoformat()}">{label}</time>'
+
+
+def writing_items(manifest):
+    """Never publish a note tied to a withdrawn project or paper."""
+    dependencies = {k: visible(manifest[k]) for k in ('compiler', 'game')}
+    dependencies.update({'study/'+p['id']: True for p in manifest['papers'] if visible(p)})
+    seen, items = set(), []
+    for note in manifest.get('writing', []):
+        if not visible(note) or ('requires' in note and not dependencies.get(note['requires'])):
+            continue
+        slug = note['id']
+        require(SLUG.fullmatch(slug) and slug not in seen, 'duplicate or invalid note id')
+        seen.add(slug)
+        require(date_of(note) and note['title'].strip() and note['summary'].strip(), 'incomplete note')
+        if 'external' in note:
+            discussion(note['external'], 'post')
+        items.append(note)
+    return sorted(items, key=date_of, reverse=True)
+
+
+def note_link(item):
+    return item.get('external', '/writing/'+item['id']+'/')
+
+
+def newsfeed(out, papers, notes):
+    """RSS contains only public metadata. An unissued draft never gains a live URL."""
+    root = ET.Element('rss', version='2.0')
+    channel = ET.SubElement(root, 'channel')
+    ET.SubElement(channel, 'title').text = 'Henry deGrasse'
+    ET.SubElement(channel, 'link').text = SITE + '/'
+    ET.SubElement(channel, 'description').text = 'Research and writing on AI evaluation and software engineering.'
+    ET.SubElement(channel, 'language').text = 'en'
+    ET.SubElement(channel, '{http://www.w3.org/2005/Atom}link', href=PUBLIC_RSS,
+                  rel='self', type='application/rss+xml')
+    entries = [(p, study_link(p), 'Research') for p in papers]
+    entries += [(n, note_link(n), 'Writing') for n in notes]
+    # The collection order on the site is editorial. Use issue dates in the feed.
+    for item, path, category in sorted(entries, key=lambda pair: date_of(pair[0]) or date.min, reverse=True):
+        url = SITE + path if path.startswith('/') else path
+        record = ET.SubElement(channel, 'item')
+        ET.SubElement(record, 'title').text = item['title']
+        ET.SubElement(record, 'link').text = url
+        ET.SubElement(record, 'guid', isPermaLink='true').text = url
+        ET.SubElement(record, 'description').text = escape(item['summary'])
+        ET.SubElement(record, 'category').text = category
+        when = date_of(item)
+        if when:
+            ET.SubElement(record, 'pubDate').text = format_datetime(
+                datetime.combine(when, time.min, timezone.utc), usegmt=True)
+    ET.indent(root)
+    ET.ElementTree(root).write(out/'feed.xml', encoding='utf-8', xml_declaration=True)
+
+
+def bibtex(item):
+    # These are author's notes. A venue or DOI is never inferred.
+    title = re.sub(r'([#%$&_{}])', r'\\\1', item['title'])
+    require('\n' not in title and '\r' not in title and '\\' not in item['title'], 'invalid citation title')
+    when = date_of(item)
+    year = f'  year = {{{when.year}}},\n' if when else ''
+    return (f'@misc{{deGrasse-{item["id"]},\n'
+            '  author = {deGrasse, Henry},\n'
+            f'  title = {{{{{title}}}}},\n{year}'
+            f'  url = {{{SITE}{study_link(item)}}}\n}}\n')
+
+
+def document(read, title, description, content, active, ui, *, figures=False):
+    """Common print-friendly pages. Only a paper or the catalog needs reader controls."""
+    reader = active == 'Research'
+    home = active == 'Home'
+    parts = []
+    for text, path in ui['nav']:
+        current = ' aria-current="page"' if active == text else ''
+        parts.append(f'<a href="{path}"{current}>{text}</a>')
+    if home:
+        parts.extend(['<a href="https://github.com/HenryDeGrasse">GitHub</a>', ui['profile'],
+                      '<a href="/feed.xml">RSS</a>'])
+    nav = '<nav aria-label="Primary">' + ''.join(parts) + '</nav>'
+    extra = ''
+    symbols, sound = '', ''
+    if reader:
+        extra = ('<link rel="stylesheet" href="/assets/style.css">\n'
+                 '<script src="/assets/instruments.js" defer></script>')
+        if figures:
+            extra += '\n<script src="/assets/reader.js" defer></script>'
+        symbols, sound = read('symbols.html'), read('sound.html')
+    if home or active == 'About &amp; CV':
+        extra = '<script src="/assets/home.js" defer></script>'
+    if home:
+        header = fill(read('home.html'), dict(NAV=nav))
+    else:
+        header = ('<header class="masthead"><a class="signature" href="/">Henry deGrasse</a>'
+                  + nav + sound + '</header>')
+    return fill(read('document.html'), dict(
+        TITLE=escape(title), DESCRIPTION=escape(description), HEADER=header, EXTRA=extra,
+        CLASS='front' if home else ('reading' if reader else 'text-page'),
+        SYMBOLS=symbols, CONTENT=content))
+
+
+def plain_study(p):
+    url = study_link(p)
+    links = []
+    if p.get('pdf'):
+        links.append(f'<a href="{url}{checked_name(p["pdf"])}">PDF</a>')
+    if p.get('figures'):
+        links.append(f'<a href="{url}#figures">Figures</a>')
+    if p.get('pdf'):
+        links.append(f'<a class="read-bound" href="{url}#book">Open book</a>')
+    if 'discussion' in p:
+        links.append(f'<a href="{discussion(p["discussion"], "post")}">LessWrong</a>')
+    links.append(f'<a href="{url}#cite">Cite</a>')
+    return (f'<article class="entry"><h3><a href="{url}">{escape(p["title"])}</a></h3>'
+            f'<p>{escape(p["summary"])}</p><div class="more">{"".join(links)}</div></article>')
+
+
+def note_list(items, archive=False):
+    rows = []
+    for n in items:
+        host = ' <span class="elsewhere">LessWrong ↗</span>' if 'external' in n else ''
+        desc = '<p>' + escape(n['summary']) + '</p>' if archive else ''
+        rows.append(f'<li>{stamp(n)}<div><a href="{note_link(n)}">{escape(n["title"])}{host}</a>{desc}</div></li>')
+    return '<ul class="notes">' + ''.join(rows) + '</ul>'
+
+
+def desk(read, out, ui, catalog, projects, pr, game, companion, notes):
+    """Plain text first, with a separate route for the full illustration."""
+    studies = [p for group in catalog.values() for p, _ in group]
+    sections = []
+    if studies:
+        all_studies = '<a class="all" href="/research/">All research →</a>' if len(studies)>2 else ''
+        sections.append('<section id="research"><h2>Research</h2>' +
+                        ''.join(plain_study(item) for item in studies[:2]) + all_studies + '</section>')
+    if notes:
+        more = '<a class="all" href="/writing/">All writing →</a>' if len(notes)>4 else ''
+        sections.append('<section id="writing"><h2>Writing</h2>' + note_list(notes[:4]) + more + '</section>')
+        target = out/'writing'
+        target.mkdir()
+        (target/'index.html').write_text(document(read, 'Writing — Henry deGrasse',
+            'Notes on AI, programming and the software behind this site.',
+            '<h1>Writing</h1>'+note_list(notes, archive=True), 'Writing', ui))
+        for note in notes:
+            if 'external' in note:
+                continue
+            folder = target/note['id']
+            folder.mkdir()
+            body = fill(read('notes/'+note['id']+'.html'), dict(PULL_REQUEST=pr))
+            text = ('<article class="essay"><header>'+stamp(note)+'<h1>'+escape(note['title'])+
+                    '</h1></header>'+body+'</article><p class="more"><a href="/writing/">← All writing</a></p>')
+            (folder/'index.html').write_text(document(read, note['title']+' — Henry deGrasse',
+                note['summary'], text, 'Writing', ui))
+    builds = []
+    if pr:
+        builds.append(f'<li id="bend"><a href="{pr}">Bend compiler</a> · A draft patch for faster integer matches.</li>')
+    if game:
+        extra = f' <a href="{study_link(companion)}#book">Read the paper</a>.' if companion else ''
+        builds.append('<li id="garden"><a href="/play/">Backgammon</a> · Play a game or '
+                      '<a href="/play/#opening">try one opening roll</a>.'+extra+'</li>')
+    if projects:
+        first = projects[0]
+        if first.get('source'):
+            builds.append(f'<li><a href="{link(first["source"])}">{escape(first["title"])}</a>'
+                          ' · '+escape(first['summary'])+'</li>')
+    if builds:
+        sections.append('<section id="work"><h2>Software</h2><ul class="software">'+''.join(builds)+'</ul></section>')
+    home = document(read, 'Henry deGrasse — AI safety research and software engineering',
+        'I study how AI agents fail and how to check their work. Research, writing and software by Henry deGrasse.',
+        '\n'.join(sections), 'Home', ui)
+    (out/'index.html').write_text(home)
+    rows = []
+    for p in projects:
+        name = escape(p['title'])
+        if p.get('source'):
+            name = f'<a href="{link(p["source"])}">{name}</a>'
+        rows.append(f'<li>{name} · {escape(p["summary"])}</li>')
+    selected = ('<section><h2>Selected projects</h2><ul class="software">'+''.join(rows)+'</ul></section>'
+                if rows else '')
+    research = ''
+    if studies:
+        rows = ''.join(f'<li><a href="{study_link(p)}">{escape(p["title"])}</a>'
+                       f' · {escape(p["kind"])}</li>' for p in studies[:3])
+        research = '<section><h2>Selected research</h2><ul class="software">'+rows+'</ul></section>'
+    about = fill(read('about.html'), dict(ELSEWHERE=ui['profile'], PROJECTS=selected, RESEARCH=research))
+    (out/'about').mkdir()
+    (out/'about/index.html').write_text(document(read, 'About and CV — Henry deGrasse',
+        'Software engineering experience at ST6 Partners, Chewy and Wayfair, and selected projects.',
+        about, 'About &amp; CV', ui))
+
+
+
 def study_row(item, *, on_home=False):
     url = study_link(item)
     pdf = ''
@@ -186,7 +407,7 @@ def example(item, *, on_home=False):
 </div>'''
 
 
-def paper(item, source, out, template, siblings, common):
+def paper(item, source, out, read, siblings, ui):
     base = study_link(item)[1:]
     require(not (out / base).exists(), 'duplicate study')
     links, figures, index = [], [], []
@@ -201,6 +422,9 @@ def paper(item, source, out, template, siblings, common):
         links.append('<a class="text-link" href="#figures">Figures <span aria-hidden="true">↓</span></a>')
     if item.get('source'):
         links.append(f'<a class="text-link" href="{link(item["source"])}">Source on GitHub {LINK_ICON}</a>')
+    if 'discussion' in item:
+        links.append(f'<a class="text-link" href="{discussion(item["discussion"], "post")}">LessWrong {LINK_ICON}</a>')
+    links.append('<a class="text-link" href="#cite">Cite</a>')
     require(item.get('pdf') or item.get('figures'), 'a study needs a PDF or a figure')
     for i, fig in enumerate(item.get('figures', []), 1):
         name = checked_name(fig['file'])
@@ -232,27 +456,37 @@ def paper(item, source, out, template, siblings, common):
                              f'{escape(paper.get("short_title", paper["title"]))}</a>')
         adjacent += '</nav>'
     body = ''.join(f'<p>{escape(p)}</p>' for p in item['body'])
-    html = fill(template, dict(**common, TITLE=escape(item['title']), KIND=escape(item['kind']),
+    bib = bibtex(item)
+    (out/base/'cite.bib').write_text(bib)
+    citation = ('<section id="cite"><h2>Cite this study</h2>'
+                f'<pre><code>{escape(bib.rstrip())}</code></pre>'
+                f'<a href="cite.bib" download="{item["id"]}.bib">Download BibTeX</a></section>')
+    issued = stamp(item)
+    html = fill(read('study.html'), dict(TITLE=escape(item['title']), KIND=escape(item['kind']),
         SUMMARY=escape(item['summary']), LINKS=''.join(links), BODY=body,
         FIGURES='\n'.join(figures), COLLECTION=collection, ADJACENT=adjacent,
-        EXAMPLE=example(item), VIEWER=('<script src="/assets/reader.js" defer></script>' if figures else '')))
-    (out / base / 'index.html').write_text(html)
+        EXAMPLE=example(item), CITE=citation, DATE=(' · '+issued if issued else '')))
+    (out / base / 'index.html').write_text(document(read, item['title']+' — Henry deGrasse',
+        item['summary'], html, 'Research', ui, figures=bool(figures)))
 
 
-def library(catalog, read, out, common):
+def library(catalog, read, out, ui):
     """Build the field guide, the reader and the homepage from the same visible set."""
     all_items, groups = [], []
     for name, members in catalog.items():
         items = [p for p, _ in members]
         all_items.extend(items)
         for p, base in members:
-            paper(p, base, out, read('study.html'), items, common)
+            paper(p, base, out, read, items, ui)
         label = escape(name) if name else 'Independent studies'
         identifier = series_anchor(name) if name else 'studies'
         rows = ''.join(study_row(p) for p in items)
-        groups.append(f'<section id="{identifier}"><h2>{label}</h2>{rows}</section>')
-    (out/'research/index.html').write_text(fill(read('research.html'), dict(
-        **common, STUDIES='\n'.join(groups))))
+        show_label = name or len(catalog) > 1
+        heading = f'<h2>{label}</h2>' if show_label else '<h2 class="sr-only">Studies</h2>'
+        groups.append(f'<section id="{identifier}">{heading}{rows}</section>')
+    catalog_page = fill(read('research.html'), dict(STUDIES='\n'.join(groups)))
+    (out/'research/index.html').write_text(document(read, 'Research — Henry deGrasse',
+        'Studies by Henry deGrasse, with PDFs, figures and citations.', catalog_page, 'Research', ui))
     lead = all_items[0]
     featured = lead['id'] == 'supportops'
     url = study_link(lead)
@@ -312,7 +546,8 @@ def render(root, out, *, review=None):
         require('index.html' in manifest['game']['files'], 'missing game page')
         for name in manifest['game']['files']:
             place(static, 'play/' + name, out, {'.html','.css','.js','.png','.wasm','.bin','.svg'})
-    studies = [(p, static) for p in manifest['papers'] if visible(p)]
+    released = [p for p in manifest['papers'] if visible(p)]
+    studies = [(p, static) for p in released]
     projects = [p for p in manifest['projects'] if visible(p)]
     if review is not None:
         studies = review['papers'] + studies
@@ -322,6 +557,19 @@ def render(root, out, *, review=None):
     pr = manifest['compiler'].get('url','') if compiler else ''
     if compiler:
         require(re.fullmatch(r'https://github\.com/bendlang/bend/pull/[0-9]+', pr),'invalid PR')
+    notes = writing_items(manifest)
+    newsfeed(out, released, notes)
+    nav = []
+    if catalog:
+        nav.append(('Research', '/research/'))
+    if notes:
+        nav.append(('Writing', '/writing/'))
+    nav.append(('About &amp; CV', '/about/'))
+    profile = ''
+    if 'lesswrong' in site:
+        profile = f'<a href="{discussion(site["lesswrong"], "profile")}">LessWrong</a>'
+    ui = dict(nav=nav, profile=profile)
+    companion_paper = None
     common = dict(SYMBOLS=read('symbols.html'), SOUND=read('sound.html'))
     chapters, paths, pins = [], [], []
     def destination(target, number, name, caption):
@@ -330,7 +578,7 @@ def render(root, out, *, review=None):
                      '<svg class="arr" aria-hidden="true"><use href="#arrow"/></svg></a>')
         pins.append(f'<a class="pin" href="#{target}" aria-label="{name}" tabindex="-1">{marker}</a>')
     if catalog:
-        chapter, caption = library(catalog, read, out, common)
+        chapter, caption = library(catalog, read, out, ui)
         chapters.append(chapter)
         destination('research', 'I', 'AI safety research', caption)
     if compiler or projects:
@@ -342,6 +590,7 @@ def render(root, out, *, review=None):
         # a link from a configured ID without finding its visible edition.
         companion = manifest['game'].get('study')
         paper = next((p for p, _ in studies if p['id'] == companion and p.get('pdf')), None)
+        companion_paper = paper
         link = (f'<a class="text-link" href="{study_link(paper)}#book">Read the paper '
                 f'<span aria-hidden="true">→</span></a>') if paper else ''
         chapters.append(fill(read('garden.html'), dict(COMPANION=link)))
@@ -359,12 +608,15 @@ def render(root, out, *, review=None):
         CHAPTERS='\n'.join(chapters), PATHS='\n'.join(paths),
         MAP=fill(read('city.html'), dict(PINS='\n'.join(pins))),
         RESEARCH_LINK='<a href="#research" data-skip>Research</a>' if catalog else ''))
-    (out/'index.html').write_text(html)
+    (out/'city').mkdir()
+    (out/'city/index.html').write_text(html)
+    desk(read, out, ui, catalog, projects, pr, game, companion_paper, notes)
     if review is not None:
         for page in out.rglob('*.html'):
             source = page.read_text()
             banner = '<div class="preview-status">Local review · Contains unpublished work</div>'
-            page.write_text(source.replace('</body>',banner+'</body>').replace('<body>', '<body class="review-mode">'))
+            source = source.replace('</body>',banner+'</body>').replace('<body>', '<body class="review-mode">')
+            page.write_text(source.replace('<body class="pages ', '<body class="pages review-mode '))
     return out
 
 

@@ -112,7 +112,7 @@ def exercise(browser, engine, width, height, mode):
             page.keyboard.press('Escape')
         page.locator('#codex').wait_for(state='detached')
 
-    page.goto(base)
+    page.goto(base+'city/')
     settled()
     check(not reading() and not sound(), 'no reader or audio on arrival')
     check(not page.evaluate('played'), 'silent until gesture')

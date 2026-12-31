@@ -3,6 +3,7 @@ import copy,itertools,json,shutil,sys,unittest
 from base64 import b64encode
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree as ET
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root))
 from build import render
@@ -40,7 +41,12 @@ class Policy(unittest.TestCase):
                 self.assertEqual('bendlang' in index,b=='public')
                 self.assertEqual('research/supportops/supportops.pdf' in files,c=='public')
                 self.assertEqual('research/supportops/pages.js' in files,c=='public')
-                self.assertEqual('data-study="/research/supportops/"' in index,c=='public')
+                self.assertEqual('href="/research/supportops/#book"' in index,c=='public')
+                city=(self.site/'city/index.html').read_text()
+                self.assertEqual('data-study="/research/supportops/"' in city,c=='public')
+                self.assertEqual('/research/supportops/' in (self.site/'feed.xml').read_text(),c=='public')
+                self.assertEqual('research/supportops/cite.bib' in files,c=='public')
+                self.assertEqual('writing/first-match/index.html' in files,b=='public')
                 self.assertEqual('supportops' in index.lower(),c=='public')
                 self.assertNotIn('uncatalogued.txt',files)
                 self.assertNotIn('non-public text',index)
@@ -48,6 +54,72 @@ class Policy(unittest.TestCase):
         for bad in [None,'Public','yes',True,'unlisted']:
             self.manifest['game']['visibility']=bad
             with self.assertRaises(ValueError):self.publish()
+
+    def test_withdrawn_writing(self):
+        note = self.manifest['writing'][0]
+        note['visibility']='private'
+        paths=self.publish()
+        self.assertNotIn('writing/'+note['id']+'/index.html',paths)
+        for page in ['index.html','writing/index.html','feed.xml']:
+            self.assertNotIn(note['title'],(self.site/page).read_text())
+        self.manifest['writing']=[]
+        paths=self.publish()
+        self.assertFalse(any(path.startswith('writing/') for path in paths))
+        self.assertNotIn('href="/writing/"',(self.site/'index.html').read_text())
+
+    def test_approved_crosspost(self):
+        post='https://www.lesswrong.com/posts/example/an-example'
+        profile='https://www.lesswrong.com/users/example'
+        self.manifest['site']['lesswrong']=profile
+        self.manifest['writing'][0]['external']=post
+        self.manifest['papers'][0]['discussion']=post
+        paths=self.publish()
+        self.assertNotIn('writing/first-match/index.html', paths)
+        for path in ['index.html','writing/index.html','research/supportops/index.html','feed.xml']:
+            self.assertIn(post,(self.site/path).read_text())
+        self.assertIn(profile,(self.site/'index.html').read_text())
+        self.manifest['compiler']['visibility']='private'
+        self.manifest['papers'][0]['visibility']='private'
+        self.publish()
+        self.assertNotIn(post,(self.site/'feed.xml').read_text())
+        self.assertNotIn(post,(self.site/'index.html').read_text())
+
+    def test_reject_other_hosts_and_bad_routes(self):
+        for url in ['https://www.lesswrong.com.example/posts/x','//example.com/posts/x',
+                    'https://www.lesswrong.com/posts/a/../users/u','https://www.lesswrong.com/users/u']:
+            self.manifest['writing'][0]['external']=url
+            with self.assertRaises(ValueError):self.publish()
+        self.manifest['writing'][0].pop('external')
+        self.manifest['writing'][0]['id']='../escape'
+        with self.assertRaises(ValueError):self.publish()
+
+    def test_dates_and_unique_slugs(self):
+        note=self.manifest['writing'][0]
+        before=note['date']
+        for invalid in ('2026-02-30','30/12/2026',None,1):
+            note['date']=invalid
+            with self.assertRaises(ValueError):self.publish()
+        note['date']=before
+        self.manifest['writing'].append(note.copy())
+        with self.assertRaisesRegex(ValueError,'duplicate'):self.publish()
+
+    def test_citation_and_feed_integrity(self):
+        study=self.manifest['papers'][0]
+        study['title']='Labels A & B, with 10% more detail'
+        self.publish()
+        feed=ET.parse(self.site/'feed.xml')
+        items=feed.findall('channel/item')
+        self.assertIn(study['title'],[n.findtext('title') for n in items])
+        for item in items:
+            self.assertEqual(item.findtext('link'),item.findtext('guid'))
+        bib=self.site/'research/supportops/cite.bib'
+        self.assertIn(r'A \& B, with 10\%',bib.read_text())
+        bib.write_text('@misc{other}')
+        with self.assertRaisesRegex(ValueError,'citation'):verify(self.site,self.manifest)
+        self.publish()
+        items[0].find('link').text='https://example.org/'
+        feed.write(self.site/'feed.xml')
+        with self.assertRaisesRegex(ValueError,'feed'):verify(self.site,self.manifest)
     def test_private_source(self):
         self.manifest['site']['visibility']='private'
         with self.assertRaises(ValueError):self.publish()
@@ -145,7 +217,9 @@ class Policy(unittest.TestCase):
             else:
                 item.pop('pdf',None)
             files=self.publish()
-            self.assertEqual(link in (self.site/'index.html').read_text(), game and paper and pdf)
+            self.assertEqual(link in (self.site/'city/index.html').read_text(), game and paper and pdf)
+            self.assertEqual(link in (self.site/'index.html').read_text().split('id="work"')[-1],
+                             game and paper and pdf)
             self.assertEqual('research/companion/pages.js' in files, paper and pdf)
 
     def test_partial_then_whole_collection(self):
@@ -155,7 +229,10 @@ class Policy(unittest.TestCase):
         second.update(visibility='private',title='Hidden title',teaser='Hidden example')
         self.manifest['papers'][0:0]=[third,second,first]
         self.publish()
-        home=(self.site/'index.html').read_text()
+        home=(self.site/'city/index.html').read_text()
+        desk=(self.site/'index.html').read_text()
+        self.assertLess(desk.index('/research/measure/'),desk.index('/research/repeat/'))
+        self.assertNotIn('/research/test/',desk)
         self.assertIn('Measure question', home)
         self.assertIn('A &lt; B?',home)
         self.assertIn('Check &amp; compare.',home)
@@ -175,7 +252,8 @@ class Policy(unittest.TestCase):
         first['visibility']='private'
         self.publish()
         self.assertFalse(one.exists())
-        self.assertNotIn('Measure question',(self.site/'index.html').read_text())
+        self.assertNotIn('Measure question',(self.site/'city/index.html').read_text())
+        self.assertNotIn('/research/measure/',(self.site/'index.html').read_text())
 
     def test_bad_edition_metadata(self):
         item=self.sample('example',1)

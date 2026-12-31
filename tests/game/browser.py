@@ -68,7 +68,7 @@ def visit(browser, engine, size, url, out, *, active=True, capture=False):
         expect(page.locator('[data-point="24"]')).to_have_attribute('aria-label', 'Point 24, 2 ivory')
         expect(page.locator('#human .pips')).to_have_text('167 pips')
         expect(page.locator('#computer .pips')).to_have_text('167 pips')
-        expect(page.locator('header .home')).to_have_attribute('href','/#garden')
+        expect(page.locator('header .home')).to_have_attribute('href','/city/#garden')
         assert page.evaluate("document.getElementById('primary').getBoundingClientRect().bottom <= innerHeight + 1"), size
         snap('start')
         page.locator('#help').click()
